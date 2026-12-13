@@ -43,8 +43,8 @@ src/
 src-tauri/src/            Rust 后端源码
   commands/               Tauri 命令，仅做参数接收与转发
   services/               领域服务，业务编排与校验；services/sync/ 为同步编排
+  shell/                  桌面壳层（托盘、开机自启、标题栏、屏幕取色）
   app_info.rs             应用级常量（应用名）
-  color_picker.rs         屏幕取色（仅 Windows 吸色）
   db/                     连接管理、连接池、实体模型与仓储
   dto/                    跨 IPC 边界的 DTO，与 DB 实体解耦
   http/                   reqwest 客户端封装

@@ -1,8 +1,8 @@
 use tauri::AppHandle;
 
-use crate::color_picker;
 use crate::dto::color_picker::ColorPickerApplyDto;
 use crate::error::AppResult;
+use crate::shell::color_picker;
 
 /// 应用屏幕取色偏好：注册/注销全局快捷键，并更新托盘菜单
 #[tauri::command]

@@ -46,12 +46,13 @@ src-tauri/src/            Rust 后端源码
   services/               领域服务：业务编排与校验；sync/ 为同步编排（push/pull/镜像/快照）
   db/                     连接管理、连接池、迁移、库文件只读检查、实体与仓储
   dto/                    跨 IPC 边界 DTO，与 DB 实体解耦（item / sync / health / startup / tools / hotkeys）
+  shell/                  桌面壳层：与 OS / Tauri 插件接线（非领域服务）
+    system_tray.rs        系统托盘：图标生命周期、关闭到托盘、启动显隐、取色菜单项
+    color_picker.rs       屏幕取色：全局快捷键、Windows 取样与剪贴板（仅 Windows 吸色）
+    title_bar.rs          标题栏：仅 Windows 11 经 DWM 设底色/文字色；Win10 保持系统亮/暗；非 Windows no-op；配色来自 `design-tokens` 的 `titleBarColors`
+    autostart.rs          开机自启：按设置同步系统自启状态
   app_info.rs             应用级常量（应用名），窗口标题、托盘与前端品牌区共用
   settings.rs             settings.json 只读访问：启动时读取 startup / tools / hotkeys
-  system_tray.rs          系统托盘壳层：图标生命周期、关闭到托盘、启动显隐、取色菜单项
-  color_picker.rs         屏幕取色：全局快捷键、Windows 取样与剪贴板（仅 Windows 吸色）
-  title_bar.rs            标题栏壳层：仅 Windows 11 经 DWM 设底色/文字色；Win10 保持系统亮/暗；非 Windows no-op；配色来自 `design-tokens` 的 `titleBarColors`
-  autostart.rs            开机自启壳层：按设置同步系统自启状态
   http/                   reqwest 客户端封装
   error/ state/           统一错误、托管状态
 ```
@@ -142,7 +143,7 @@ cargo test               # 同时生成 ts-rs 绑定到 src/lib/api/bindings、�
 - `settings.json` 只由前端写入；Rust 启动时经 `settings.rs` 只读 `startup` / `tools` / `hotkeys`，变更经 `apply_startup_prefs` / `apply_color_picker_prefs` 下发。`providers` 仅前端读写。文件名与 startup/tools/hotkeys 键名以 Rust 为唯一来源，`cargo test` 生成 `src/constants/generated/settingsConstants.ts` 供前端引用。
 - 供应商 API Key 存系统凭据库（Rust `keyring`，须开平台 feature），不进 `settings.json`；前端仅 set/has/delete，用 Key 的请求由 Rust 代发（「获取可用模型」可传表单未保存的临时 Key）。元数据 store 在 `src/components/model-providers/`（避免与根级 `Providers.tsx` 撞名）。
 - 主题、启动偏好、取色与模型供应商元数据在 `Providers` 中经 `hydrateSettings` 统一读盘，重复触发只执行一次。
-- 开机自启以 `startup.autostart` 为准，由 Rust（`autostart.rs`）在启动与设置变更时同步到系统，系统状态已一致时不写；debug 构建跳过，避免开发版被注册自启。
+- 开机自启以 `startup.autostart` 为准，由 Rust（`shell/autostart.rs`）在启动与设置变更时同步到系统，系统状态已一致时不写；debug 构建跳过，避免开发版被注册自启。
 - `startup` / `tools` / `hotkeys` 默认值只在对应 Rust DTO 的 `Default` 定义，`cargo test` 生成 `startupPrefsDefault.ts` / `toolsPrefsDefault.ts` / `hotkeysPrefsDefault.ts`；读不到或结构不合法时回落默认值。
 - `sync.json` 由 Rust 写入且换库时要关池，与 `settings.json` 分文件，保持每个文件单一写入方。
 

@@ -1,8 +1,6 @@
 pub mod app_info;
-pub mod autostart;
 #[cfg(test)]
 mod codegen;
-pub mod color_picker;
 pub mod commands;
 pub mod db;
 pub mod dto;
@@ -10,9 +8,8 @@ pub mod error;
 pub mod http;
 pub mod services;
 pub mod settings;
+pub mod shell;
 pub mod state;
-pub mod system_tray;
-pub mod title_bar;
 
 use commands::color_picker::{apply_color_picker_prefs, start_color_pick};
 use commands::health::db_status;
@@ -40,7 +37,7 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
         // 关闭到托盘后窗口可能已 hide，仅 unminimize/focus 不够
-        system_tray::show_main_window(app);
+        shell::system_tray::show_main_window(app);
     }));
 
     #[cfg(desktop)]
@@ -69,7 +66,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .on_window_event(|window, event| {
-            system_tray::handle_window_event(window, event);
+            shell::system_tray::handle_window_event(window, event);
         })
         .setup(|app| {
             init_logging(app);
@@ -84,18 +81,18 @@ pub fn run() {
             let base_dir = app.path().app_data_dir()?;
             let resolved = resolve_paths(&base_dir)?;
 
-            app.manage(color_picker::ColorPickerState::new());
+            app.manage(shell::color_picker::ColorPickerState::new());
 
             let startup_prefs = settings::load_startup_prefs(&resolved.app_dir);
-            autostart::apply(app.handle(), startup_prefs.autostart);
-            if let Err(err) = system_tray::init(app.handle(), startup_prefs) {
+            shell::autostart::apply(app.handle(), startup_prefs.autostart);
+            if let Err(err) = shell::system_tray::init(app.handle(), startup_prefs) {
                 tracing::warn!("系统托盘初始化失败: {err}");
                 // 托盘失败时仍要保证主窗口可见，避免 invisible 启动后无入口
-                system_tray::show_main_window(app.handle());
+                shell::system_tray::show_main_window(app.handle());
             }
 
             let color_picker_prefs = settings::load_color_picker_apply(&resolved.app_dir);
-            if let Err(err) = color_picker::apply_prefs(app.handle(), color_picker_prefs) {
+            if let Err(err) = shell::color_picker::apply_prefs(app.handle(), color_picker_prefs) {
                 tracing::warn!("屏幕取色偏好应用失败: {err}");
             }
 

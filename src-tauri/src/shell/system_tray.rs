@@ -6,8 +6,8 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Window, WindowEvent};
 
+use super::color_picker;
 use crate::app_info::APP_NAME;
-use crate::color_picker;
 use crate::dto::startup::StartupPrefsDto;
 use crate::error::{AppError, AppResult};
 

@@ -9,9 +9,9 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
+use super::system_tray;
 use crate::dto::color_picker::ColorPickerApplyDto;
 use crate::error::{AppError, AppResult};
-use crate::system_tray;
 
 const ERROR_EVENT: &str = "color-picker:error";
 const HOTKEY_CONFLICT_MSG: &str = "快捷键无法注册，可能已被其他程序占用或组合无效";
