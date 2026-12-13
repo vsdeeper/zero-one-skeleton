@@ -99,7 +99,7 @@ export default function ModelsSettingsPane() {
                       </Typography.Text>
                     </Flex>
                   </Flex>
-                  <Flex gap={8}>
+                  <Flex>
                     <Popconfirm
                       title="确定删除这个供应商？将同时删除已保存的 API 密钥。"
                       okText="删除"
