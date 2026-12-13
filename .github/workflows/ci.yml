@@ -57,6 +57,9 @@ jobs:
     name: Rust 测试（Windows）
     runs-on: windows-latest
     steps:
+      # runner 工作区前缀较长，嵌套组件路径会超过 Windows 默认 MAX_PATH
+      - name: 允许 Git 超长路径
+        run: git config --global core.longpaths true
       - uses: actions/checkout@v4
       - name: 安装 Rust 工具链
         uses: dtolnay/rust-toolchain@stable
