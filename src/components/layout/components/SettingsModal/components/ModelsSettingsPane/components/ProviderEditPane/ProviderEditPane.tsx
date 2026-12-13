@@ -1,5 +1,7 @@
 import { Button, Card, Flex, Form, Input, Popconfirm, Select, Typography } from 'antd';
+import { useState } from 'react';
 import ModelListEditor from './components/ModelListEditor';
+import type { ModelListExpandSignal } from './components/ModelListEditor';
 import SelectModelsModal from './components/SelectModelsModal';
 import { useProviderEditPane } from './hooks/useProviderEditPane';
 import styles from './ProviderEditPane.module.css';
@@ -16,8 +18,6 @@ export default function ProviderEditPane({ editingId, onClose }: ProviderEditPan
     form,
     saving,
     hasSecret,
-    customized,
-    setCustomized,
     listedModels,
     selectOpen,
     setSelectOpen,
@@ -26,12 +26,31 @@ export default function ProviderEditPane({ editingId, onClose }: ProviderEditPan
     providerId,
     models,
     catalog,
-    restoreDefaults,
     fetchModels,
     applySelectedModels,
     handleSave,
     handleDelete,
   } = useProviderEditPane({ editingId, onClose });
+  const [expandSignal, setExpandSignal] = useState<ModelListExpandSignal | null>(null);
+
+  const handleFinishFailed = ({
+    errorFields,
+  }: {
+    errorFields: { name: (string | number)[] }[];
+  }) => {
+    const fieldIndexes = [
+      ...new Set(
+        errorFields
+          .filter((item) => item.name[0] === 'models' && typeof item.name[1] === 'number')
+          .map((item) => item.name[1] as number),
+      ),
+    ];
+    if (fieldIndexes.length === 0) return;
+    setExpandSignal((prev) => ({
+      nonce: (prev?.nonce ?? 0) + 1,
+      fieldIndexes,
+    }));
+  };
 
   return (
     <>
@@ -56,10 +75,8 @@ export default function ProviderEditPane({ editingId, onClose }: ProviderEditPan
           form={form}
           layout="vertical"
           className={styles.form}
-          onValuesChange={(changed) => {
-            if ('models' in changed) setCustomized(true);
-          }}
           onFinish={(values) => void handleSave(values)}
+          onFinishFailed={handleFinishFailed}
         >
           <Form.Item
             label="提供商"
@@ -85,33 +102,20 @@ export default function ProviderEditPane({ editingId, onClose }: ProviderEditPan
           </Form.Item>
 
           <Flex align="center" justify="space-between" className={styles.modelsHeader}>
-            <Flex align="center" gap={8}>
-              <Typography.Text strong>模型</Typography.Text>
-              {customized ? (
-                <>
-                  <Typography.Text type="secondary">已自定义</Typography.Text>
-                  <Button type="link" size="small" onClick={restoreDefaults}>
-                    恢复默认
-                  </Button>
-                </>
-              ) : (
-                <Typography.Text type="secondary">使用内置目录默认</Typography.Text>
-              )}
-            </Flex>
+            <Typography.Text strong>模型</Typography.Text>
             {catalog?.supportsListModels ? (
-              <Button loading={fetching} size="small" onClick={() => void fetchModels()}>
+              <Button
+                loading={fetching}
+                type="link"
+                size="small"
+                onClick={() => void fetchModels()}
+              >
                 获取可用模型
               </Button>
             ) : null}
           </Flex>
 
-          {!customized ? (
-            <div className={styles.catalogHint}>
-              正在使用内置目录的全部模型；挑选或添加模型后，只提供列表中的模型
-            </div>
-          ) : null}
-
-          <ModelListEditor providerId={providerId} />
+          <ModelListEditor providerId={providerId} expandSignal={expandSignal} />
 
           <Flex justify="flex-end" gap={8} className={styles.actions}>
             <Button onClick={onClose} disabled={saving}>
@@ -127,7 +131,7 @@ export default function ProviderEditPane({ editingId, onClose }: ProviderEditPan
       <SelectModelsModal
         open={selectOpen}
         models={listedModels}
-        initialSelectedIds={customized ? models.map((item) => item.id) : []}
+        initialSelectedIds={models.map((item) => item.id)}
         onCancel={() => setSelectOpen(false)}
         onConfirm={applySelectedModels}
       />

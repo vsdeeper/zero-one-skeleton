@@ -32,19 +32,64 @@ describe('providers store', () => {
 
   it('合法结构 hydrate 后可读', async () => {
     getSettingMock.mockResolvedValue({
+      items: [{ id: 'deepseek', models: [] }],
+    });
+    await hydrateProvidersSettings();
+    expect(getProvidersSettings().items).toEqual([{ id: 'deepseek', models: [] }]);
+  });
+
+  it('旧数据 models: null 回落为空列表', async () => {
+    getSettingMock.mockResolvedValue({
       items: [{ id: 'deepseek', models: null }],
     });
     await hydrateProvidersSettings();
-    expect(getProvidersSettings().items).toEqual([{ id: 'deepseek', models: null }]);
+    expect(getProvidersSettings().items).toEqual([{ id: 'deepseek', models: [] }]);
+  });
+
+  it('缺 reasoningLevels 的模型仍可 hydrate', async () => {
+    getSettingMock.mockResolvedValue({
+      items: [
+        {
+          id: 'deepseek',
+          models: [
+            {
+              id: 'deepseek-flash',
+              displayName: 'Flash',
+              contextWindow: 1048576,
+              maxOutputTokens: 393216,
+              inputTypes: ['text', 'image'],
+              reasoningEnabled: false,
+            },
+          ],
+        },
+      ],
+    });
+    await hydrateProvidersSettings();
+    expect(getProvidersSettings().items).toEqual([
+      {
+        id: 'deepseek',
+        models: [
+          {
+            id: 'deepseek-flash',
+            displayName: 'Flash',
+            contextWindow: 1048576,
+            maxOutputTokens: 393216,
+            inputTypes: ['text', 'image'],
+            reasoningEnabled: false,
+            reasoningLevels: [],
+          },
+        ],
+      },
+    ]);
   });
 
   it('upsert 与 remove 写盘', async () => {
     getSettingMock.mockResolvedValue({ items: [] });
     await hydrateProvidersSettings();
 
-    await upsertProviderEntry({ id: 'deepseek', models: null });
+    await upsertProviderEntry({ id: 'deepseek', models: [] });
     expect(setSettingMock).toHaveBeenCalledWith('providers', {
-      items: [{ id: 'deepseek', models: null }],
+      items: [{ id: 'deepseek', models: [] }],
     });
 
     await removeProviderEntry('deepseek');

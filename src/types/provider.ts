@@ -23,8 +23,7 @@ export type ProviderModel = {
 
 export type ProviderEntry = {
   id: string;
-  /** null = 使用内置目录默认模型；非 null = 已自定义 */
-  models: ProviderModel[] | null;
+  models: ProviderModel[];
 };
 
 export type ProvidersSettings = {

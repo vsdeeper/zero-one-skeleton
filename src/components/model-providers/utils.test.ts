@@ -4,6 +4,7 @@ import {
   createBlankProviderModel,
   createDefaultReasoningLevels,
   mapEffortLevelsToReasoning,
+  normalizeProviderModel,
   resolveReasoningApiValue,
 } from './utils';
 
@@ -78,5 +79,26 @@ describe('providers utils', () => {
     expect(model.displayName).toBe('custom-x');
     expect(model.inputTypes).toEqual(['text']);
     expect(model.reasoningEnabled).toBe(false);
+  });
+
+  it('缺 reasoningLevels 时补空数组', () => {
+    expect(
+      normalizeProviderModel({
+        id: 'm1',
+        displayName: 'M1',
+        contextWindow: 1,
+        maxOutputTokens: 2,
+        inputTypes: ['text'],
+        reasoningEnabled: false,
+      }),
+    ).toEqual({
+      id: 'm1',
+      displayName: 'M1',
+      contextWindow: 1,
+      maxOutputTokens: 2,
+      inputTypes: ['text'],
+      reasoningEnabled: false,
+      reasoningLevels: [],
+    });
   });
 });

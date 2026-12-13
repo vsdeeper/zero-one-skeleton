@@ -6,7 +6,7 @@ export {
   DEEPSEEK_REASONING_LEVELS,
   REASONING_TIERS,
 } from './constants';
-export { hydrateProvidersSettings } from './store';
+export { getProvidersSettings, hydrateProvidersSettings } from './store';
 export type {
   ModelInputType,
   ProviderEntry,
@@ -21,5 +21,7 @@ export {
   createBlankProviderModel,
   createDefaultReasoningLevels,
   mapEffortLevelsToReasoning,
+  normalizeProviderModel,
+  normalizeProvidersSettings,
   resolveReasoningApiValue,
 } from './utils';

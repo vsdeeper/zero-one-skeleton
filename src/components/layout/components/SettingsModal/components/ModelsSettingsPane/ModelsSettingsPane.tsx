@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { App, Button, Card, Flex, Popconfirm, Typography } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useProvidersSettings } from '@/components/model-providers';
+import { getProvidersSettings, useProvidersSettings } from '@/components/model-providers';
 import { getProviderCatalogItem, PROVIDER_CATALOG } from '@/constants/provider-catalog';
 import { deleteProviderSecret, hasProviderSecret, toErrorMessage } from '@/lib/api';
 import ProviderEditPane from './components/ProviderEditPane';
@@ -17,10 +17,12 @@ export default function ModelsSettingsPane() {
   const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
   const secretsSeqRef = useRef(0);
 
+  // 从 store 读最新 items，避免 closeEdit 闭包仍是保存前的空列表并盖掉正确结果
   const refreshSecrets = useCallback(async () => {
     const seq = ++secretsSeqRef.current;
+    const items = getProvidersSettings().items;
     const entries = await Promise.all(
-      settings.items.map(async (item) => {
+      items.map(async (item) => {
         try {
           const configured = await hasProviderSecret(item.id);
           return [item.id, configured] as const;
@@ -32,11 +34,11 @@ export default function ModelsSettingsPane() {
     );
     if (seq !== secretsSeqRef.current) return;
     setSecretMap(Object.fromEntries(entries));
-  }, [message, settings.items]);
+  }, [message]);
 
   useEffect(() => {
     void refreshSecrets();
-  }, [refreshSecrets]);
+  }, [refreshSecrets, settings.items]);
 
   const openAdd = () => {
     const remaining = PROVIDER_CATALOG.some(
@@ -105,11 +107,11 @@ export default function ModelsSettingsPane() {
                       okButtonProps={{ danger: true }}
                       onConfirm={() => void handleDelete(item.id)}
                     >
-                      <Button danger size="small" loading={deletingId === item.id}>
+                      <Button danger type="link" size="small" loading={deletingId === item.id}>
                         删除
                       </Button>
                     </Popconfirm>
-                    <Button size="small" onClick={() => setEditingId(item.id)}>
+                    <Button type="link" size="small" onClick={() => setEditingId(item.id)}>
                       编辑
                     </Button>
                   </Flex>

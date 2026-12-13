@@ -42,7 +42,7 @@ vi.mock('@/components/color-picker', () => ({
 }));
 
 const providersSettingsMock = vi.hoisted(() => ({
-  settings: { items: [] as { id: string; models: null }[] },
+  settings: { items: [] as { id: string; models: unknown[] }[] },
   hydrated: true,
   setSettings: vi.fn(),
   upsertEntry: vi.fn(),

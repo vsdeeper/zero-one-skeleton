@@ -16,16 +16,28 @@ import styles from './ModelListEditor.module.css';
 
 const DEFAULT_NAME = 'models';
 
+export type ModelListExpandSignal = {
+  /** 每次校验失败递增，保证相同下标也能再次触发展开 */
+  nonce: number;
+  /** Form.List 行下标（与 errorFields[].name[1] 一致） */
+  fieldIndexes: number[];
+};
+
 type ModelListEditorProps = {
   /** Form.List 字段名，须放在同一 Form 内 */
   name?: string;
   /** 当前供应商，用于档位 API 映射 */
   providerId?: string;
+  /** 保存校验失败时由外层传入，展开出错行 */
+  expandSignal?: ModelListExpandSignal | null;
 };
 
-/** 模型列表：挂在外部 Form 下的 Form.List，校验失败时自动展开 */
-export default function ModelListEditor({ name = DEFAULT_NAME, providerId }: ModelListEditorProps) {
-  const form = Form.useFormInstance();
+/** 模型列表：挂在外部 Form 下的 Form.List，校验失败时按信号展开 */
+export default function ModelListEditor({
+  name = DEFAULT_NAME,
+  providerId,
+  expandSignal = null,
+}: ModelListEditorProps) {
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const fieldsRef = useRef<FormListFieldData[]>([]);
 
@@ -34,24 +46,15 @@ export default function ModelListEditor({ name = DEFAULT_NAME, providerId }: Mod
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const errorIndexes = form
-    .getFieldsError()
-    .filter(
-      (item) => item.errors.length > 0 && item.name[0] === name && typeof item.name[1] === 'number',
-    )
-    .map((item) => item.name[1] as number);
-  const errorKey = errorIndexes.join(',');
-
   useEffect(() => {
-    if (!errorKey) return;
-    const indexes = errorKey.split(',').map((item) => Number(item));
-    const keys = indexes
-      .map((index) => fieldsRef.current[index]?.key)
+    if (!expandSignal?.fieldIndexes.length) return;
+    const keys = expandSignal.fieldIndexes
+      .map((index) => fieldsRef.current.find((field) => field.name === index)?.key)
       .filter((key): key is number => key != null)
       .map(String);
     if (keys.length === 0) return;
     setExpandedKeys((prev) => [...new Set([...prev, ...keys])]);
-  }, [errorKey]);
+  }, [expandSignal]);
 
   return (
     <Form.List name={name}>

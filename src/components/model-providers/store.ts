@@ -2,7 +2,7 @@ import { SETTINGS_KEYS } from '@/lib/store/keys';
 import { getSetting, setSetting } from '@/lib/store/settings-store';
 import { DEFAULT_PROVIDERS_SETTINGS } from './constants';
 import type { ProviderEntry, ProvidersSettings } from './types';
-import { isProviderEntry, isProviderModel } from './utils';
+import { normalizeProvidersSettings } from './utils';
 
 /**
  * 模型供应商元数据外部 store（无 API Key）。
@@ -14,17 +14,6 @@ const listeners = new Set<() => void>();
 
 function notify(): void {
   listeners.forEach((listener) => listener());
-}
-
-function isProvidersSettings(value: unknown): value is ProvidersSettings {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Record<string, unknown>;
-  if (!Array.isArray(candidate.items)) return false;
-  return candidate.items.every((item) => {
-    if (!isProviderEntry(item)) return false;
-    if (item.models === null) return true;
-    return Array.isArray(item.models) && item.models.every(isProviderModel);
-  });
 }
 
 export function getProvidersSettings(): ProvidersSettings {
@@ -68,9 +57,9 @@ export async function removeProviderEntry(providerId: string): Promise<void> {
 
 export async function hydrateProvidersSettings(): Promise<void> {
   const stored = await getSetting<unknown>(SETTINGS_KEYS.providers, DEFAULT_PROVIDERS_SETTINGS);
-  currentSettings = isProvidersSettings(stored)
-    ? stored
-    : { items: [...DEFAULT_PROVIDERS_SETTINGS.items] };
+  currentSettings = normalizeProvidersSettings(stored) ?? {
+    items: [...DEFAULT_PROVIDERS_SETTINGS.items],
+  };
   hydrated = true;
   notify();
 }

@@ -1,6 +1,10 @@
 import { App, Form } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { buildProviderModelFromListed, useProvidersSettings } from '@/components/model-providers';
+import {
+  buildProviderModelFromListed,
+  normalizeProviderModel,
+  useProvidersSettings,
+} from '@/components/model-providers';
 import { getProviderCatalogItem, PROVIDER_CATALOG } from '@/constants/provider-catalog';
 import {
   deleteProviderSecret,
@@ -29,7 +33,6 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
   const [form] = Form.useForm<ProviderEditFormValues>();
   const [saving, setSaving] = useState(false);
   const [hasSecret, setHasSecret] = useState(false);
-  const [customized, setCustomized] = useState(false);
   const [listedModels, setListedModels] = useState<ListedProviderModel[]>([]);
   const [selectOpen, setSelectOpen] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -58,15 +61,12 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
   useEffect(() => {
     const entry = editingId ? settings.items.find((item) => item.id === editingId) : undefined;
     const id = entry?.id ?? defaultProviderId;
-    const catalogItem = getProviderCatalogItem(id);
-    const nextModels = entry?.models
-      ? entry.models
-      : catalogItem
-        ? [...catalogItem.defaultModels]
-        : [];
 
-    form.setFieldsValue({ providerId: id, apiKey: undefined, models: nextModels });
-    setCustomized(Boolean(entry?.models));
+    form.setFieldsValue({
+      providerId: id,
+      apiKey: undefined,
+      models: entry?.models ?? [],
+    });
 
     if (entry?.id) {
       void hasProviderSecret(entry.id)
@@ -76,12 +76,6 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
       setHasSecret(false);
     }
   }, [editingId, settings.items, defaultProviderId, form]);
-
-  const restoreDefaults = () => {
-    const defaults = catalog ? [...catalog.defaultModels] : [];
-    setCustomized(false);
-    form.setFieldsValue({ models: defaults });
-  };
 
   const fetchModels = async () => {
     if (!providerId) {
@@ -126,7 +120,6 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
           : buildProviderModelFromListed({ id }, providerId),
       );
     }
-    setCustomized(true);
     form.setFieldsValue({ models: next });
     setSelectOpen(false);
   };
@@ -142,11 +135,9 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
 
       const entry: ProviderEntry = {
         id,
-        models: customized
-          ? values.models.filter((item): item is ProviderModel =>
-              Boolean(item && typeof item.id === 'string'),
-            )
-          : null,
+        models: values.models
+          .map((item) => normalizeProviderModel(item))
+          .filter((item): item is ProviderModel => item !== null),
       };
       await upsertEntry(entry);
       message.success('已保存');
@@ -177,8 +168,6 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
     form,
     saving,
     hasSecret,
-    customized,
-    setCustomized,
     listedModels,
     selectOpen,
     setSelectOpen,
@@ -187,7 +176,6 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
     providerId,
     models,
     catalog,
-    restoreDefaults,
     fetchModels,
     applySelectedModels,
     handleSave,

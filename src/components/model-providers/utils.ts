@@ -1,4 +1,3 @@
-import { getProviderCatalogItem } from '@/constants/provider-catalog';
 import type { ListedProviderModel } from '@/types/provider';
 import {
   DEFAULT_REASONING_LEVELS,
@@ -9,7 +8,14 @@ import {
   FALLBACK_MAX_OUTPUT_TOKENS,
   REASONING_TIERS,
 } from './constants';
-import type { ModelInputType, ProviderModel, ReasoningLevelMapping, ReasoningTier } from './types';
+import type {
+  ModelInputType,
+  ProviderEntry,
+  ProviderModel,
+  ProvidersSettings,
+  ReasoningLevelMapping,
+  ReasoningTier,
+} from './types';
 
 /** 按供应商解析档位对应的 API 参数值 */
 export function resolveReasoningApiValue(tier: ReasoningTier, providerId?: string): string {
@@ -78,29 +84,22 @@ function mapInputModalities(modalities: string[] | null | undefined): ModelInput
   return result.length > 0 ? result : ['text'];
 }
 
-/** 新勾选模型预填：接口字段 → 目录默认 → 最小回落；reasoningEnabled 恒为 false */
+/** 新勾选模型预填：接口字段 → 最小回落；reasoningEnabled 恒为 false */
 export function buildProviderModelFromListed(
   listed: ListedProviderModel,
   providerId: string,
 ): ProviderModel {
-  const catalogModel = getProviderCatalogItem(providerId)?.defaultModels.find(
-    (model) => model.id === listed.id,
-  );
-
   const reasoningLevels =
     listed.effortSupportedLevels && listed.effortSupportedLevels.length > 0
       ? mapEffortLevelsToReasoning(listed.effortSupportedLevels, providerId)
-      : (catalogModel?.reasoningLevels ?? []);
+      : [];
 
   return {
     id: listed.id,
-    displayName: listed.name?.trim() || catalogModel?.displayName || listed.id,
-    contextWindow: listed.contextWindow ?? catalogModel?.contextWindow ?? FALLBACK_CONTEXT_WINDOW,
-    maxOutputTokens:
-      listed.maxOutputTokens ?? catalogModel?.maxOutputTokens ?? FALLBACK_MAX_OUTPUT_TOKENS,
-    inputTypes: listed.inputModalities
-      ? mapInputModalities(listed.inputModalities)
-      : (catalogModel?.inputTypes ?? ['text']),
+    displayName: listed.name?.trim() || listed.id,
+    contextWindow: listed.contextWindow ?? FALLBACK_CONTEXT_WINDOW,
+    maxOutputTokens: listed.maxOutputTokens ?? FALLBACK_MAX_OUTPUT_TOKENS,
+    inputTypes: listed.inputModalities ? mapInputModalities(listed.inputModalities) : ['text'],
     reasoningEnabled: false,
     reasoningLevels,
   };
@@ -123,22 +122,80 @@ function isOptionalNumber(value: unknown): value is number | null {
   return value === null || typeof value === 'number';
 }
 
-export function isProviderModel(value: unknown): value is ProviderModel {
+function isReasoningLevelMapping(value: unknown): value is ReasoningLevelMapping {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Record<string, unknown>;
   return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.displayName === 'string' &&
-    isOptionalNumber(candidate.contextWindow) &&
-    isOptionalNumber(candidate.maxOutputTokens) &&
-    Array.isArray(candidate.inputTypes) &&
-    typeof candidate.reasoningEnabled === 'boolean' &&
-    Array.isArray(candidate.reasoningLevels)
+    typeof candidate.tier === 'string' &&
+    isReasoningTier(candidate.tier) &&
+    typeof candidate.apiValue === 'string'
   );
+}
+
+/**
+ * 将表单/磁盘上的模型补全为完整结构。
+ * 推理关闭时 Form 不挂载档位字段，提交会丢掉 reasoningLevels；读盘时同样补 []。
+ */
+export function normalizeProviderModel(value: unknown): ProviderModel | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as Record<string, unknown>;
+  if (typeof candidate.id !== 'string' || typeof candidate.displayName !== 'string') return null;
+  if (!isOptionalNumber(candidate.contextWindow) || !isOptionalNumber(candidate.maxOutputTokens)) {
+    return null;
+  }
+  if (!Array.isArray(candidate.inputTypes) || typeof candidate.reasoningEnabled !== 'boolean') {
+    return null;
+  }
+
+  const inputTypes = candidate.inputTypes.filter(
+    (item): item is ModelInputType => item === 'text' || item === 'image',
+  );
+  if (inputTypes.length === 0) return null;
+
+  const reasoningLevels = Array.isArray(candidate.reasoningLevels)
+    ? candidate.reasoningLevels.filter(isReasoningLevelMapping)
+    : [];
+
+  return {
+    id: candidate.id,
+    displayName: candidate.displayName,
+    contextWindow: candidate.contextWindow,
+    maxOutputTokens: candidate.maxOutputTokens,
+    inputTypes,
+    reasoningEnabled: candidate.reasoningEnabled,
+    reasoningLevels,
+  };
+}
+
+export function isProviderModel(value: unknown): value is ProviderModel {
+  return normalizeProviderModel(value) !== null;
 }
 
 export function isProviderEntry(value: unknown): value is { id: string; models: unknown } {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Record<string, unknown>;
   return typeof candidate.id === 'string' && 'models' in candidate;
+}
+
+/** 解析 settings.providers；缺档位等可补全字段时修复，结构彻底坏掉则返回 null */
+export function normalizeProvidersSettings(value: unknown): ProvidersSettings | null {
+  if (!value || typeof value !== 'object') return null;
+  const items = (value as Record<string, unknown>).items;
+  if (!Array.isArray(items)) return null;
+
+  const nextItems: ProviderEntry[] = [];
+  for (const item of items) {
+    if (!isProviderEntry(item)) continue;
+    // 旧数据 models: null 表示曾用「目录默认」，现已取消该概念，回落为空列表
+    if (item.models === null) {
+      nextItems.push({ id: item.id, models: [] });
+      continue;
+    }
+    if (!Array.isArray(item.models)) continue;
+    const models = item.models
+      .map((model) => normalizeProviderModel(model))
+      .filter((model): model is ProviderModel => model !== null);
+    nextItems.push({ id: item.id, models });
+  }
+  return { items: nextItems };
 }

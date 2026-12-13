@@ -19,15 +19,6 @@
   margin-block: 8px 12px;
 }
 
-.catalogHint {
-  margin-block-end: 12px;
-  padding: 12px;
-  border: 1px dashed var(--app-color-border);
-  border-radius: var(--app-border-radius-lg);
-  color: var(--app-color-text-secondary);
-  font-size: 13px;
-}
-
 .actions {
   margin-block-start: 16px;
 }
