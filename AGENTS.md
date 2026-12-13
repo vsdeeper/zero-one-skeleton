@@ -31,7 +31,7 @@ zero-one-skeleton：Tauri v2 桌面应用骨架，Rust 负责后端能力（IPC�
 docs/                     非全平台能力说明（集中在 应用平台差异说明.md）
 src/                      前端源码
   features/               功能页：一个页面模块一个目录（overview / items），页面与 hooks、页面私有组件 colocation
-  components/             跨功能共享组件（theme、startup、color-picker、Providers、布局外壳）
+  components/             跨功能共享组件（theme、startup、color-picker、model-providers、Providers、布局外壳）
   lib/
     api/                  类型化 IPC 封装；bindings/ 为 ts-rs 生成，禁止手改
     query/                TanStack Query Client
@@ -40,6 +40,7 @@ src/                      前端源码
   types/                  跨模块共享的类型（如主题模式）
   constants/              跨模块共享的常量；generated/ 为 Rust 常量与默认值生成，禁止手改
   utils/                  跨模块共享的纯函数（如日期格式化与 dayjs 全局注册）
+  …/hooks/               就近 colocation：组件或 feature 的 React 状态与行为编排（见下「hooks/」）
 src-tauri/src/            Rust 后端源码
   commands/               Tauri 命令，仅做参数接收与转发
   services/               领域服务：业务编排与校验；sync/ 为同步编排（push/pull/镜像/快照）
@@ -71,12 +72,13 @@ src-tauri/src/            Rust 后端源码
 
 - 一个公开组件一个目录（PascalCase），测试、样式、子文件就近 colocation；仅单文件且无样式时可平铺。
 - 带样式的组件统一走「三件套」目录：`Xxx/Xxx.tsx`（实现）、`Xxx/Xxx.module.css`（私有样式）、`Xxx/index.ts`（桶导出）。
-- 模块根组件直接放模块根目录、与模块级 `index.ts` 同级，不再额外套一层文件夹；`components/` 下平级子组件各自文件夹化。
+- 模块根组件直接放模块根目录、与模块级 `index.ts` 同级，不再额外套一层文件夹；子组件各自文件夹化。
+- 目录层级须体现引用关系：仅被单一父组件使用的，放在该父组件的 `components/` 下；被同层多个组件引用时上提到共同父级的 `components/`；跨模块复用才上提到 `src/components` / `lib` 等。禁止同级组件互相 import（有依赖就嵌套或上提）。
 - 样式统一用 CSS Modules（`*.module.css`，Vite 原生支持），组件内 `import styles from './Xxx.module.css'` 引用；`global.css` 只保留全局 reset 与 `--app-*` 变量，页面骨架样式放各自模块。
 - 主文件不内联子组件、常量或 Hook，分别拆到子目录、`constants.ts`、`hooks/`。
 - `types` 与 `constants` 分离：类型只放 types，运行时值放 constants。
-- Hook 以 `useXxx` 命名，按「就近上提」定落点，不为空目录占位。
-- 避免单文件多职责，也不过度抽象。
+- **`hooks/`**：存放依赖 React 的状态与行为编排（本地 state、effect、表单实例、query/mutation、对 `lib/api` / store 的组装），把可复用或过重的逻辑从视图拆出，组件主文件以 JSX 为主。不放纯函数（归 `utils`）、不放 IPC/存储封装（归 `lib`）、不负责渲染。命名 `useXxx`；有实际 hook 文件才建目录，不为空目录占位。落点按「就近上提」：仅服务单一组件 → 该组件下 `hooks/`；同 feature 多组件共用 → `features/<page>/hooks/`；跨模块共享 → 上提到对应共享模块（可平铺 `use-xxx.ts`，不必硬套 `hooks/`）。
+- 避免单文件多职责，也不过度抽象。单文件混入多个可独立命名的 UI 单元，或编排逻辑与大块表单/列表 JSX 缠在一起时，按职责拆到同目录 `components/`、`hooks/`；行数只作信号（常见超过约 250–300 行就该审视），不要为凑行数硬拆。
 
 ## 注释约定
 
@@ -86,24 +88,26 @@ src-tauri/src/            Rust 后端源码
 
 ## 细则规则
 
-- 按路径生效的 antd 前端细则写在 `agent-rules/`，源文件带 frontmatter（`description`、`alwaysApply`、`paths`）。
+- 细则写在 `agent-rules/`，源文件带 frontmatter（`description`、`alwaysApply`、`paths`）；路径规则与 `alwaysApply` 规则都放这里。
 - **按需加载**：动手改某个文件前，先按下的映射表读出 paths 命中的规则全文，再开始写；不要凭记忆或只看文件摘要。一次改动跨多个路径时，命中的规则全部读完。
 - 改完运行 `pnpm rules:render`，生成 `.cursor/rules/` 与 `.claude/rules/`；两套产物为生成文件，禁止手改。
 - `pnpm rules:check` 校验产物无漂移，`pnpm test` 中包含同样校验。
-- 下表是 `paths` 的镜像，增删规则或改 paths 时必须同步更新：
+- 下表是规则镜像，增删规则或改 paths 时必须同步更新：
 
-| 规则源文件               | 生效路径                              | 要点                                                        |
-| ------------------------ | ------------------------------------- | ----------------------------------------------------------- |
-| `antd-app-hooks.md`      | `src/**/*.{ts,tsx}`                   | Popconfirm 二次确认、`App.useApp()`、禁止静态 message/modal |
-| `antd-flex.md`           | `src/**/*.tsx`、`src/**/*.module.css` | flex 布局用 antd Flex 组件，不手写 `display:flex`           |
-| `antd-form.md`           | `src/**/*.tsx`                        | antd Form 与占位、多行输入、数字输入、字段说明、标签行操作  |
-| `antd-list.md`           | `src/**/*.tsx`                        | 列表用 `Listy`，禁用已废弃的 `List`                         |
-| `antd-modal.md`          | `src/**/*.tsx`                        | `mask.closable`、框内滚动                                   |
-| `antd-select.md`         | `src/**/*.tsx`                        | Select `allowClear`                                         |
-| `antd-style-override.md` | `src/**/*.tsx`、`src/**/*.module.css` | 勿用 Modules 硬盖 antd 已声明 padding；间距写自有内容层     |
-| `antd-table.md`          | `src/**/*.tsx`                        | middle 尺寸、link 行操作                                    |
-| `modal-actions.md`       | `src/**/*.tsx`                        | 弹窗按钮纯文字                                              |
-| `css-modules.md`         | `src/**/*.module.css`                 | CSS Modules 引用方式、`--app-*` 变量、`:global` 覆盖边界    |
+| 规则源文件               | 生效路径                              | 要点                                                                                 |
+| ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------ |
+| `bugbot-zh.md`           | 始终生效                              | Bugbot / 审查 findings 面向用户时用中文汇总                                          |
+| `antd-app-hooks.md`      | `src/**/*.{ts,tsx}`                   | Popconfirm 二次确认、`App.useApp()`、禁止静态 message/modal                          |
+| `antd-button.md`         | `src/**/*.tsx`                        | 纯图标 Button 默认 `shape="circle"`                                                  |
+| `antd-flex.md`           | `src/**/*.tsx`、`src/**/*.module.css` | flex 布局用 antd Flex 组件，不手写 `display:flex`                                    |
+| `antd-form.md`           | `src/**/*.tsx`、`src/**/*.module.css` | antd Form；支持 placeholder 必写占位；多行/数字/说明（用户语言）/开关左右/标签行操作 |
+| `antd-list.md`           | `src/**/*.tsx`                        | 列表用 `Listy`，禁用已废弃的 `List`                                                  |
+| `antd-modal.md`          | `src/**/*.tsx`、`src/**/*.module.css` | `mask.closable`、框内滚动用 `--modal-body-max-height`                                |
+| `antd-select.md`         | `src/**/*.tsx`                        | Select `allowClear`                                                                  |
+| `antd-style-override.md` | `src/**/*.tsx`、`src/**/*.module.css` | 优先组件属性禁冗余样式；勿硬盖已声明 padding；间距写自有内容层                       |
+| `antd-table.md`          | `src/**/*.tsx`                        | middle 尺寸、link 行操作                                                             |
+| `modal-actions.md`       | `src/**/*.tsx`                        | 弹窗按钮纯文字                                                                       |
+| `css-modules.md`         | `src/**/*.module.css`                 | CSS Modules 引用方式、`--app-*` 变量、`:global` 覆盖边界                             |
 
 - 上表之外的目录（`src-tauri/**`、`scripts/**` 等）没有路径规则，直接回落到本文件的通用约定。
 
@@ -134,9 +138,10 @@ cargo test               # 同时生成 ts-rs 绑定到 src/lib/api/bindings、�
 ## 本机设置
 
 - 应用数据根（`app_data_dir`）只放本机私有文件：`settings.json`、`sync.json`、窗口状态等；可同步内容在根下的 `data/` 工作区（主库与使用中产生的资源）。
-- 本机 UI 偏好存放在应用数据根的 `settings.json`（tauri-plugin-store），顶层分组与设置弹窗分组一一对应：`appearance`（`themeMode`）、`startup`（`autostart` / `closeToTray` / `startInTray`）、`tools`（`colorPicker`）、`hotkeys`（`colorPicker`）；顶层键集中在 `src/lib/store/keys.ts`，分组内局部更新用 `patchSetting`。
-- `settings.json` 只由前端写入；Rust 启动时经 `settings.rs` 只读 `startup` / `tools` / `hotkeys`，变更经 `apply_startup_prefs` / `apply_color_picker_prefs` 下发。文件名与上述键名以 Rust 为唯一来源，`cargo test` 生成 `src/constants/generated/settingsConstants.ts` 供前端引用。
-- 主题、启动偏好与取色相关偏好在 `Providers` 中经 `hydrateSettings` 统一读盘，重复触发只执行一次。
+- 本机 UI 偏好存放在应用数据根的 `settings.json`（tauri-plugin-store），顶层键扁平、与设置侧栏无嵌套对应：`appearance`（`themeMode`）、`startup`（`autostart` / `closeToTray` / `startInTray`）、`tools`（`colorPicker`）、`hotkeys`（`colorPicker`）、`providers`（供应商元数据 `items`，不含 API Key）；顶层键集中在 `src/lib/store/keys.ts`，分组内局部更新用 `patchSetting`。侧栏「通用设置 / 模型」仅为视图聚合。
+- `settings.json` 只由前端写入；Rust 启动时经 `settings.rs` 只读 `startup` / `tools` / `hotkeys`，变更经 `apply_startup_prefs` / `apply_color_picker_prefs` 下发。`providers` 仅前端读写。文件名与 startup/tools/hotkeys 键名以 Rust 为唯一来源，`cargo test` 生成 `src/constants/generated/settingsConstants.ts` 供前端引用。
+- 供应商 API Key 存系统凭据库（Rust `keyring`，须开平台 feature），不进 `settings.json`；前端仅 set/has/delete，用 Key 的请求由 Rust 代发（「获取可用模型」可传表单未保存的临时 Key）。元数据 store 在 `src/components/model-providers/`（避免与根级 `Providers.tsx` 撞名）。
+- 主题、启动偏好、取色与模型供应商元数据在 `Providers` 中经 `hydrateSettings` 统一读盘，重复触发只执行一次。
 - 开机自启以 `startup.autostart` 为准，由 Rust（`autostart.rs`）在启动与设置变更时同步到系统，系统状态已一致时不写；debug 构建跳过，避免开发版被注册自启。
 - `startup` / `tools` / `hotkeys` 默认值只在对应 Rust DTO 的 `Default` 定义，`cargo test` 生成 `startupPrefsDefault.ts` / `toolsPrefsDefault.ts` / `hotkeysPrefsDefault.ts`；读不到或结构不合法时回落默认值。
 - `sync.json` 由 Rust 写入且换库时要关池，与 `settings.json` 分文件，保持每个文件单一写入方。

@@ -41,6 +41,35 @@ vi.mock('@/components/color-picker', () => ({
   }),
 }));
 
+const providersSettingsMock = vi.hoisted(() => ({
+  settings: { items: [] as { id: string; models: null }[] },
+  hydrated: true,
+  setSettings: vi.fn(),
+  upsertEntry: vi.fn(),
+  removeEntry: vi.fn(),
+}));
+
+vi.mock('@/components/model-providers', async () => {
+  const actual = await vi.importActual<typeof import('@/components/model-providers')>(
+    '@/components/model-providers',
+  );
+  return {
+    ...actual,
+    useProvidersSettings: () => providersSettingsMock,
+  };
+});
+
+vi.mock('@/lib/api', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/api')>('@/lib/api');
+  return {
+    ...actual,
+    hasProviderSecret: vi.fn().mockResolvedValue(false),
+    setProviderSecret: vi.fn(),
+    deleteProviderSecret: vi.fn(),
+    listProviderModels: vi.fn().mockResolvedValue([]),
+  };
+});
+
 import SettingsModal from './SettingsModal';
 
 function renderModal() {
@@ -58,9 +87,11 @@ describe('SettingsModal', () => {
     setHotkeysMock.mockReset().mockResolvedValue(undefined);
   });
 
-  it('展示外观、启动、实用工具与快捷键配置', () => {
+  it('展示侧栏与通用设置分组', () => {
     renderModal();
 
+    expect(screen.getByText('通用设置')).toBeInTheDocument();
+    expect(screen.getByText('模型')).toBeInTheDocument();
     expect(screen.getByText('外观')).toBeInTheDocument();
     expect(screen.getByText('明暗')).toBeInTheDocument();
     expect(screen.getByText('启动与关闭')).toBeInTheDocument();
@@ -69,6 +100,32 @@ describe('SettingsModal', () => {
     expect(screen.getAllByText('屏幕取色')).toHaveLength(2);
     expect(screen.getAllByRole('switch')).toHaveLength(4);
     expect(screen.getByDisplayValue('Ctrl+Shift+C')).toBeInTheDocument();
+  });
+
+  it('切换到模型页显示添加入口', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(screen.getByText('模型'));
+    expect(screen.getByText('添加模型供应商')).toBeInTheDocument();
+    expect(screen.getByText(/填入各供应商的 API 密钥即可使用其模型/)).toBeInTheDocument();
+  });
+
+  it('点击添加后在设置内切换为编辑态', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(screen.getByText('模型'));
+    await user.click(screen.getByRole('button', { name: /添加模型供应商/ }));
+
+    expect(screen.getByRole('heading', { name: '模型' })).toBeInTheDocument();
+    expect(screen.getByText(/填入各供应商的 API 密钥即可使用其模型/)).toBeInTheDocument();
+    expect(screen.getByText('提供商')).toBeInTheDocument();
+    expect(screen.getByText('API 密钥')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /添加模型供应商/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /取\s*消/ }));
+    expect(screen.getByRole('button', { name: /添加模型供应商/ })).toBeInTheDocument();
   });
 
   it('切换开机启动时写入偏好', async () => {

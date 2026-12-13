@@ -1,6 +1,8 @@
 :root {
   /* ===== 布局专用（antd 无对应 token）===== */
   --content-max-width: 960px;
+  /* 弹框 body 内容区上限：预留标题/页脚与视口边距；min-height 仍按场景自定 */
+  --modal-body-max-height: calc(100vh - 200px);
 
   /* ===== 滚动条 ===== */
   --scrollbar-size: 7px;

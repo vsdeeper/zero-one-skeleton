@@ -57,6 +57,13 @@ tauri-plugin-autostart = "2"
 tauri-plugin-global-shortcut = "2"
 # 记住窗口位置、大小与最大化状态
 tauri-plugin-window-state = "2"
+# 模型供应商 API Key：系统凭据库（须显式开平台 feature，否则 keyring 3 回落进程内 mock、不落盘）
+keyring = { version = "3", features = [
+  "apple-native",
+  "windows-native",
+  "sync-secret-service",
+  "crypto-rust",
+] }
 
 # 标题栏底色 / 屏幕取色：版本与 tauri 依赖的 windows 保持一致，HWND 类型才能互通
 [target.'cfg(windows)'.dependencies]

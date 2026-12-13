@@ -8,6 +8,43 @@ paths:
 
 antd 6 用 CSS-in-JS 注入组件样式（如 Modal `bodyPadding: 0`），选择器权重通常压过 CSS Modules 挂在 `classNames` 上的类。给 `classNames.body` / `classNames.content` 写 `padding`、`margin` 等 **antd 已声明的属性**，经常看起来「写了没生效」。
 
+## 优先用组件属性，禁止冗余样式
+
+antd 组件已通过 props / token 表达的外观，**不要**再用 CSS Modules 重复写一遍。先查文档有没有对应属性，有就用属性；没有再考虑主题 token；最后才写私有样式。
+
+常见应走属性、不要手写 CSS 的例子：
+
+| 诉求 | 用属性 / token | 不要写 |
+| --- | --- | --- |
+| 按钮大小 | `Button` `size="large" \| "middle" \| "small"` | `height` / `padding` / `font-size` |
+| 按钮占满一行 | `block` | `width: 100%` |
+| 纯图标按钮外形 | `shape="circle"`（见 antd-button） | 自写 `border-radius: 50%` |
+| 危险操作 | `danger` | 自写红色 |
+| 输入框尺寸 | `size` | 自写高度 |
+| 统一圆角/字号 | 主题 token | 每个按钮单独盖一遍 |
+
+```tsx
+<Button type="dashed" block icon={<PlusOutlined />}>
+  添加模型供应商
+</Button>
+```
+
+不要这样：
+
+```tsx
+<Button type="dashed" block className={styles.add}>
+  添加模型供应商
+</Button>
+```
+
+```css
+.add {
+  height: 44px;
+}
+```
+
+确需与默认 `size` 档位不同的特殊高度时，先问是否真有设计依据；有则优先主题 `components.Button` 等 token，避免单点魔法数。
+
 ## 间距与内边距
 
 需要多出来的上下左右空隙时，包一层自己的容器，padding/margin 写在这层上，不要指望盖掉 antd 的 body/header padding：

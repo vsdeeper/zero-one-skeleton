@@ -14,3 +14,7 @@
   cursor: help;
   font-size: 12px;
 }
+
+.title {
+  margin-block: 0 4px !important;
+}

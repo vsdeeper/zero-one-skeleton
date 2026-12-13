@@ -18,6 +18,10 @@ export const Command = {
   ApplyColorPickerPrefs: 'apply_color_picker_prefs',
   StartColorPick: 'start_color_pick',
   SetTitleBarColor: 'set_title_bar_color',
+  SetProviderSecret: 'set_provider_secret',
+  HasProviderSecret: 'has_provider_secret',
+  DeleteProviderSecret: 'delete_provider_secret',
+  ListProviderModels: 'list_provider_models',
 } as const;
 
 /** 命令名联合类型，写错命令名在编译期就会报错 */

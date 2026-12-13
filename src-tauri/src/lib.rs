@@ -17,6 +17,9 @@ pub mod title_bar;
 use commands::color_picker::{apply_color_picker_prefs, start_color_pick};
 use commands::health::db_status;
 use commands::items::{create_item, delete_item, list_items};
+use commands::providers::{
+    delete_provider_secret, has_provider_secret, list_provider_models, set_provider_secret,
+};
 use commands::startup::apply_startup_prefs;
 use commands::sync::{get_sync_data, set_sync_config, sync_preview, sync_pull, sync_push};
 use commands::window::set_title_bar_color;
@@ -129,7 +132,11 @@ pub fn run() {
             apply_startup_prefs,
             apply_color_picker_prefs,
             start_color_pick,
-            set_title_bar_color
+            set_title_bar_color,
+            set_provider_secret,
+            has_provider_secret,
+            delete_provider_secret,
+            list_provider_models
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

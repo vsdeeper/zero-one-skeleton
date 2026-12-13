@@ -1,6 +1,6 @@
 import { QuestionCircleOutlined } from '@ant-design/icons';
 import { Flex, Listy, Tooltip, Typography } from 'antd';
-import type { SettingsRow } from '../../types';
+import type { SettingsRow } from '../../../../types';
 import styles from './SettingsSection.module.css';
 
 type SettingsSectionProps = {
@@ -12,7 +12,9 @@ type SettingsSectionProps = {
 export default function SettingsSection({ title, rows }: SettingsSectionProps) {
   return (
     <Flex vertical gap={12}>
-      <Typography.Text strong>{title}</Typography.Text>
+      <Typography.Title level={5} className={styles.title}>
+        {title}
+      </Typography.Title>
       <Listy
         items={rows}
         rowKey={(row) => row.key}

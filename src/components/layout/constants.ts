@@ -4,8 +4,11 @@ import type { MenuItemConfig, MenuKey } from './types';
 /** 侧边栏宽度 */
 export const SIDER_WIDTH = 232;
 
-/** 设置弹窗宽度 */
-export const SETTINGS_MODAL_WIDTH = 560;
+/** 设置弹窗宽度（左右分栏） */
+export const SETTINGS_MODAL_WIDTH = 800;
+
+/** 设置弹窗侧栏宽度 */
+export const SETTINGS_NAV_WIDTH = 160;
 
 /** 默认选中菜单 */
 export const DEFAULT_MENU_KEY: MenuKey = 'overview';

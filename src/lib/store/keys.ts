@@ -13,4 +13,6 @@ export const SETTINGS_KEYS = {
   startup: STARTUP_SETTINGS_KEY,
   tools: TOOLS_SETTINGS_KEY,
   hotkeys: HOTKEYS_SETTINGS_KEY,
+  /** 模型供应商元数据（不含 API Key）；仅前端读写 */
+  providers: 'providers',
 } as const;

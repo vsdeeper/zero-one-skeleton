@@ -3,4 +3,4 @@
 /**
  * 稳定的错误码，经 ts-rs 生成前端联合类型，前端可按码决定提示、重试或引导
  */
-export type ErrorCode = "database" | "migration" | "http" | "config" | "invalid_argument" | "db_unavailable" | "sync";
+export type ErrorCode = "database" | "migration" | "http" | "config" | "invalid_argument" | "db_unavailable" | "sync" | "secret";

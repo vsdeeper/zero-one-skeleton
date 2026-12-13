@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/**/*.tsx"
+  - "src/**/*.module.css"
 ---
 
 # 表单组件
@@ -42,13 +43,26 @@ const [form] = Form.useForm<FormValues>();
 
 # 占位提示
 
-`Input`、`Input.TextArea` 没有更具体的提示时，`placeholder` 写「请输入」。`Select` 没有更具体的提示时，`placeholder` 写「请选择」。
+凡支持 `placeholder` 的表单控件都必须写占位，禁止留空。没有更具体文案时用默认值：
+
+- 文本类（`Input`、`Input.Password`、`Input.TextArea`、`InputNumber`、`Mentions` 等）→「请输入」
+- 选择类（`Select`、`Cascader`、`TreeSelect`、`AutoComplete`、日期时间类等）→「请选择」
 
 ```tsx
+<Input placeholder="请输入" />
+<Input.Password placeholder="请输入" />
+<InputNumber style={{ width: '100%' }} min={0} placeholder="请输入" />
 <Select placeholder="请选择" options={options} />
 ```
 
-搜索框、带格式示例或需要点明选项范围的字段写自己的提示，例如「请选择音色」「例如 deepseek-v4-flash」。
+不要漏写：
+
+```tsx
+<InputNumber style={{ width: '100%' }} min={1} />
+<Select options={options} />
+```
+
+搜索框、带格式示例或需要点明选项范围的字段写自己的提示，例如「搜索模型」「请选择音色」「例如 deepseek-v4-flash」。`Switch`、`Checkbox`、`Radio`、`Slider` 等不支持占位的控件不必加。
 
 # 多行输入
 
@@ -71,7 +85,7 @@ const [form] = Form.useForm<FormValues>();
 表单里的 `InputNumber` 撑满所在列。antd 默认宽度是 90px，运行时写在组件 class 上，行内宽度才能压过它。
 
 ```tsx
-<InputNumber style={{ width: '100%' }} min={0} max={100} />
+<InputNumber style={{ width: '100%' }} min={0} max={100} placeholder="请输入" />
 ```
 
 不要只在 CSS Module 里写 `width: 100%`，注入样式会盖掉它。一行里并排多个数字框时，撑满各自分到的那一列，不要缩回 90px。
@@ -79,6 +93,30 @@ const [form] = Form.useForm<FormValues>();
 # 字段说明
 
 输入框、多行文本的说明放在标签旁的问号里，用 `Form.Item` 的 `tooltip`。悬停问号才出现说明。
+
+提示语用「用户语言」：写用户要做什么、会怎样，短句即可。不要写实现细节或内部名词（如 `settings.json`、Credential Manager、Keychain、IPC、DTO、凭据库 service 名等）。
+
+```tsx
+<Form.Item
+  label="API 密钥"
+  name="apiKey"
+  tooltip="密钥由系统安全保存。已保存时可留空，不修改现有密钥。"
+>
+  <Input.Password placeholder="请输入" />
+</Form.Item>
+```
+
+不要这样写：
+
+```tsx
+<Form.Item
+  label="API 密钥"
+  name="apiKey"
+  tooltip="密钥保存在系统凭据库，不会写入 settings.json。已保存时留空表示不修改。"
+>
+  <Input.Password placeholder="请输入" />
+</Form.Item>
+```
 
 不要把说明写成输入框下方的 `extra`：
 
@@ -88,7 +126,50 @@ const [form] = Form.useForm<FormValues>();
 </Form.Item>
 ```
 
-分组标题下的一句总说明可以留在标题旁边，那不是某个文本框的说明。
+分组标题下的一句总说明可以留在标题旁边，那不是某个文本框的说明；文案同样用用户语言，不要堆平台/文件实现细节。
+
+# 开关项布局
+
+`Switch`（以及同类「标签 + 紧凑控件」）在竖排 `Form` 里默认也是上下结构；统一改成左右：标签与问号在左，控件在右，两端拉开。单字段用 `layout="horizontal"`，再用 CSS Module 把控件收成固宽并 `space-between`。
+
+```tsx
+<Form.Item
+  className={styles.switchField}
+  layout="horizontal"
+  labelAlign="left"
+  label="推理等级"
+  name="reasoningEnabled"
+  valuePropName="checked"
+  tooltip="开关为功能级；档位 off 为任务级无思考"
+  colon={false}
+>
+  <Switch />
+</Form.Item>
+```
+
+```css
+.switchField :global(.ant-form-item-row) {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.switchField :global(.ant-form-item-control) {
+  flex: none;
+  width: auto;
+  max-width: none;
+}
+```
+
+不要保持竖排标签在上、开关在下：
+
+```tsx
+<Form.Item label="推理等级" name="reasoningEnabled" valuePropName="checked">
+  <Switch />
+</Form.Item>
+```
+
+也不要用外层 `Flex` 手写标签再放 `Switch`，仍走 `Form.Item`。
 
 # 标签行上的操作
 

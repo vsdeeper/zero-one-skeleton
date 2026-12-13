@@ -19,6 +19,8 @@ pub enum AppError {
     DbUnavailable,
     #[error("同步错误: {0}")]
     Sync(String),
+    #[error("凭据错误: {0}")]
+    Secret(String),
 }
 
 /// 稳定的错误码，经 ts-rs 生成前端联合类型，前端可按码决定提示、重试或引导
@@ -33,6 +35,7 @@ pub enum ErrorCode {
     InvalidArgument,
     DbUnavailable,
     Sync,
+    Secret,
 }
 
 impl AppError {
@@ -45,6 +48,7 @@ impl AppError {
             AppError::InvalidArgument(_) => ErrorCode::InvalidArgument,
             AppError::DbUnavailable => ErrorCode::DbUnavailable,
             AppError::Sync(_) => ErrorCode::Sync,
+            AppError::Secret(_) => ErrorCode::Secret,
         }
     }
 }

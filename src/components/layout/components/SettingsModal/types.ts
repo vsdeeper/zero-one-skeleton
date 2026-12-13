@@ -8,3 +8,6 @@ export type SettingsRow = {
   tooltip?: string;
   control: ReactNode;
 };
+
+/** 设置弹窗左侧导航 */
+export type SettingsNavKey = 'general' | 'models';
