@@ -21,7 +21,7 @@
     "test:coverage": "vitest run --coverage",
     "rules:render": "node scripts/render-agent-rules.mjs",
     "rules:check": "node scripts/render-agent-rules.mjs --check",
-    "prepare": "husky"
+    "prepare": "husky && node scripts/render-agent-rules.mjs"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs,mts}": [

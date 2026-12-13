@@ -90,8 +90,8 @@ src-tauri/src/            Rust 后端源码
 
 - 细则写在 `agent-rules/`，源文件带 frontmatter（`description`、`alwaysApply`、`paths`）；路径规则与 `alwaysApply` 规则都放这里。
 - **按需加载**：动手改某个文件前，先按下的映射表读出 paths 命中的规则全文，再开始写；不要凭记忆或只看文件摘要。一次改动跨多个路径时，命中的规则全部读完。
-- 改完运行 `pnpm rules:render`，生成 `.cursor/rules/` 与 `.claude/rules/`；两套产物为生成文件，禁止手改。
-- `pnpm rules:check` 校验产物无漂移，`pnpm test` 中包含同样校验。
+- `pnpm install`（`prepare`）会生成 `.cursor/rules/` 与 `.claude/rules/`；改完源规则也可手动 `pnpm rules:render`。两套产物不进版本库、禁止手改。
+- `pnpm rules:check` 仅校验本机已生成产物与源一致；`pnpm test` 会实际跑一遍写出，确认源文件可解析。
 - 下表是规则镜像，增删规则或改 paths 时必须同步更新：
 
 | 规则源文件               | 生效路径                              | 要点                                                                                 |
@@ -122,8 +122,8 @@ pnpm lint                # Oxlint
 pnpm format:check        # Prettier 检查
 pnpm test                # 前端测试
 pnpm test:coverage       # 覆盖率（门槛：语句/行 60、分支 50、函数 60）
-pnpm rules:render        # 从 agent-rules 生成 .cursor/.claude 规则
-pnpm rules:check         # 校验生成产物无漂移
+pnpm rules:render        # 从 agent-rules 生成本机 .cursor/.claude 规则
+pnpm rules:check         # 校验本机生成产物与源一致
 
 # 数据库：嵌入式 SQLite，无需启动服务
 # 覆盖库位置：DATABASE_URL=<文件路径|sqlite::memory:>

@@ -1,5 +1,5 @@
 /**
- * 从 agent-rules/*.md 生成 Cursor 与 Claude Code 的按路径规则。
+ * 从 agent-rules/*.md 生成本机 Cursor 与 Claude Code 的按路径规则（不进版本库）。
  * 源文件头只认 description、alwaysApply、paths。Cursor 的 globs 由 paths 用逗号拼出。
  *
  * 用法：node scripts/render-agent-rules.mjs [--check]
