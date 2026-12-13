@@ -70,7 +70,7 @@ export default function ModelsSettingsPane() {
   };
 
   return (
-    <Flex vertical gap={16}>
+    <Flex vertical gap={8}>
       <div>
         <Typography.Title level={5} className={styles.title}>
           模型
