@@ -201,7 +201,7 @@ mod platform {
     }
 
     unsafe fn run_picker_window() -> AppResult<()> {
-        let class_name = w!("TauriSqliteSkeletonColorPicker");
+        let class_name = w!("ZeroOneSkeletonColorPicker");
         let hinstance = windows::Win32::Foundation::HINSTANCE::default();
 
         let wc = WNDCLASSW {

@@ -1,18 +1,18 @@
 [package]
-name = "tauri-sqlite-skeleton"
+name = "zero-one-skeleton"
 version = "0.1.0"
-description = "Tauri + SQLite 桌面应用骨架"
+description = "零一应用骨架"
 edition = "2021"
 rust-version = "1.77.2"
-default-run = "tauri-sqlite-skeleton"
+default-run = "zero-one-skeleton"
 
 # Tauri 实际运行的是 lib，bin 只做入口转发
 [lib]
-name = "tauri_sqlite_skeleton_lib"
+name = "zero_one_skeleton_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "tauri-sqlite-skeleton"
+name = "zero-one-skeleton"
 path = "src/main.rs"
 
 [build-dependencies]

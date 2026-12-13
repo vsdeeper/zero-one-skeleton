@@ -9,8 +9,7 @@ use super::data::SyncData;
 use super::snapshot;
 
 /// 标记文件内容：给在云盘里看到它的用户一个说明
-const MARKER_CONTENT: &str =
-    "此文件标记该目录为 tauri-sqlite-skeleton 的云盘同步目录，请勿删除。\n";
+const MARKER_CONTENT: &str = "此文件标记该目录为 zero-one-skeleton 的云盘同步目录，请勿删除。\n";
 
 /// 读取同步数据（纯读，不写文件）
 pub(super) fn get_data(paths: &ResolvedPaths) -> AppResult<SyncDataDto> {

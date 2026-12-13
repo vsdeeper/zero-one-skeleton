@@ -6,7 +6,7 @@ use reqwest::Client;
 pub fn build_http_client() -> Result<Client, reqwest::Error> {
     Client::builder()
         .timeout(Duration::from_secs(15))
-        .user_agent("tauri-sqlite-skeleton/0.1")
+        .user_agent("zero-one-skeleton/0.1")
         .build()
 }
 

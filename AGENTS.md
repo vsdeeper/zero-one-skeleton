@@ -4,7 +4,7 @@
 
 ## 项目简介
 
-tauri-sqlite-skeleton：Tauri v2 桌面应用骨架，Rust 负责后端能力（IPC、HTTP、数据库），React 负责界面，SQLite 嵌入式存储。
+zero-one-skeleton：Tauri v2 桌面应用骨架，Rust 负责后端能力（IPC、HTTP、数据库），React 负责界面，SQLite 嵌入式存储。
 
 ## 技术栈
 
