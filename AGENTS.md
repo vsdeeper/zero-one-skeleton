@@ -108,7 +108,7 @@ src-tauri/src/            Rust 后端源码
 | `antd-style-override.md` | `src/**/*.tsx`、`src/**/*.module.css` | 优先组件属性禁冗余样式；勿硬盖已声明 padding；间距写自有内容层                       |
 | `antd-table.md`          | `src/**/*.tsx`                        | middle 尺寸、link 行操作                                                             |
 | `modal-actions.md`       | `src/**/*.tsx`                        | 弹窗按钮纯文字                                                                       |
-| `css-modules.md`         | `src/**/*.module.css`                 | CSS Modules 引用方式、`--app-*` 变量、`:global` 覆盖边界                             |
+| `css-modules.md`         | `src/**/*.module.css`                 | CSS Modules 引用方式、按场景用已有变量不写死数值、`:global` 覆盖边界                 |
 
 - 上表之外的目录（`src-tauri/**`、`scripts/**` 等）没有路径规则，直接回落到本文件的通用约定。
 

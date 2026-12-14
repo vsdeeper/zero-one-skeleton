@@ -19,14 +19,32 @@ export default function AppBrand() {
 
 ## 颜色与主题变量
 
-颜色、背景、边框、圆角等优先引用 antd 生成的 `--app-*` 变量，不写死色值，保证明暗主题切换时自动跟随：
+颜色、背景、边框、圆角、字号、阴影、间距等，先按场景找已有变量，不要写死数值：主题相关的引用 antd 生成的 `--app-*` 变量（明暗切换、改主题 token 时自动跟随），布局专用的引用 `src/styles/global.css` 里的变量。
 
 ```css
 .brand {
   color: var(--app-color-text-base);
   border-inline-end: 1px solid var(--app-color-border-secondary);
+  border-radius: var(--app-border-radius-lg);
+  font-size: var(--app-font-size-sm);
+  padding: var(--app-padding-xs) var(--app-padding-sm);
 }
 ```
+
+不要写死与 token 等价或相近的值：
+
+```css
+/* ❌ */
+.panel {
+  color: #0a0a0a;
+  border-radius: 12px;
+  font-size: 12px;
+}
+```
+
+- 按语义选档位：同类元素（卡片、面板、弹层内容块）共用同一档，例如块级容器圆角统一用 `--app-border-radius-lg`。
+- 找不到合适的档位时，先问是否真需要新档位；确需新增的，全局复用的放主题 token 或 `global.css` 变量，不在单个模块里写魔法数。
+- 1px 描边宽度、`0`、百分比、组件自身的固定尺寸（如图标框宽高）等不属于主题度量，可以直接写。
 
 ## global 选择器的使用边界
 
