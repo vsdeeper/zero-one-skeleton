@@ -1,5 +1,7 @@
+/* 外层铺侧栏底色，右侧面板的圆角才能透出来 */
 .layout {
   height: 100%;
+  background: var(--app-color-bg-layout);
 }
 
 .sider {
@@ -21,6 +23,7 @@
 .main {
   min-width: 0;
   overflow: hidden;
+  border-start-start-radius: var(--app-border-radius-lg);
 }
 
 .content {
