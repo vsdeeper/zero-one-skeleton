@@ -22,32 +22,21 @@ export const PUSH_MODAL_TITLE = '推送到云盘';
 export const PULL_MODAL_TITLE = '从云盘拉取';
 
 /** 弹窗字段标签 */
-export const LOCAL_DB_TIME_LABEL = '本地更新时间';
-export const REMOTE_SNAPSHOT_TIME_LABEL = '云盘更新时间';
-export const STEPS_LABEL = '将执行';
-export const SNAPSHOT_LIST_LABEL = '库文件快照';
-export const PULL_TARGET_LABEL = '将恢复的快照';
-export const LATEST_TAG = '最新';
+export const LOCAL_DB_TIME_LABEL = '本机数据库';
+export const REMOTE_SNAPSHOT_TIME_LABEL = '云盘最新快照';
+export const SNAPSHOT_LIST_LABEL = '云盘快照';
+export const NEW_SNAPSHOT_LABEL = '本次推送生成';
+export const NEWER_TAG = '较新';
+export const NEW_TAG = '新增';
 export const PRUNE_TAG = '将清理';
+export const PULL_TARGET_TAG = '将恢复';
 
-/** 推送步骤 */
-export const PUSH_STEPS = [
-  '生成本机数据库的一致快照',
-  '镜像非受管文件到云盘',
-  `新增一份数据库快照，云盘仅保留最近 ${SNAPSHOT_KEEP} 份`,
-] as const;
-
-/** 拉取步骤 */
-export const PULL_STEPS = [
-  '下载云盘最新快照并校验完整性与版本，不通过则本机不动',
-  '备份本机数据库，并关闭连接释放文件占用',
-  '镜像云盘非受管文件到本机',
-  '用云盘最新快照替换本机数据库',
-] as const;
+/** 弹窗标题问号：一句话说明操作影响 */
+export const PUSH_HINT = `同步本机数据到云盘并新增快照，云盘保留最近 ${SNAPSHOT_KEEP} 份；本机数据不会改动`;
+export const PULL_HINT =
+  '用云盘最新快照替换本机数据，本机多出的文件会被删除；替换前自动备份本机数据库';
 
 /** 提示与警告 */
-export const PUSH_LOCAL_SAFE = '本地数据不会被改动';
-export const PULL_WARNING = '本机数据库将被覆盖，本机多余的非受管文件会被删除，此操作不可撤销';
 export const PUSH_REMOTE_NEWER_HINT = '云盘快照比本机新，推送前请确认不需要先拉取';
 export const PULL_LOCAL_NEWER_HINT = '本机数据比云盘快照新，拉取会覆盖本机较新的数据';
 

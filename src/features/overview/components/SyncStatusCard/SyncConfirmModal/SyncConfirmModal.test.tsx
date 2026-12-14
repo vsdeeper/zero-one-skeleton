@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { SyncPreview } from '@/lib/api';
 import SyncConfirmModal from './SyncConfirmModal';
@@ -29,8 +30,9 @@ function renderModal(direction: 'push' | 'pull') {
 }
 
 describe('SyncConfirmModal', () => {
-  it('云盘比本机新时，推送给出提示', async () => {
+  it('云盘比本机新时，推送在「较新」上给出警告', async () => {
     renderModal('push');
+    await userEvent.hover(await screen.findByText('较新'));
     expect(
       await screen.findByText('云盘快照比本机新，推送前请确认不需要先拉取'),
     ).toBeInTheDocument();
@@ -38,13 +40,28 @@ describe('SyncConfirmModal', () => {
 
   it('云盘比本机新时，拉取不告警', async () => {
     renderModal('pull');
+    await userEvent.hover(await screen.findByText('较新'));
     expect(
       screen.queryByText('云盘快照比本机新，推送前请确认不需要先拉取'),
     ).not.toBeInTheDocument();
   });
 
-  it('显示云盘快照更新时间', async () => {
+  it('对比本机与云盘，并标出较新一侧', async () => {
     renderModal('pull');
-    expect(await screen.findByText('云盘更新时间')).toBeInTheDocument();
+    expect(await screen.findByText('本机数据库')).toBeInTheDocument();
+    expect(screen.getByText('云盘最新快照')).toBeInTheDocument();
+    expect(screen.getByText('较新')).toBeInTheDocument();
+  });
+
+  it('推送时快照列表预览本次新增', async () => {
+    renderModal('push');
+    expect(await screen.findByText('本次推送生成')).toBeInTheDocument();
+    expect(screen.getByText('新增')).toBeInTheDocument();
+  });
+
+  it('拉取时标出将恢复的快照', async () => {
+    renderModal('pull');
+    expect(await screen.findByText('将恢复')).toBeInTheDocument();
+    expect(screen.queryByText('本次推送生成')).not.toBeInTheDocument();
   });
 });

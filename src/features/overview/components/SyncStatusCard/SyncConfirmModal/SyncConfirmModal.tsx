@@ -1,36 +1,26 @@
-import { Alert, Button, Flex, Listy, Modal, Spin, Tag, Tooltip, Typography } from 'antd';
-import { QuestionCircleOutlined } from '@ant-design/icons';
-import dayjs from 'dayjs';
+import { Button, Flex, Modal, Spin, Tooltip, Typography } from 'antd';
 import type { SyncPreview } from '@/lib/api';
-import { formatDateTime } from '@/utils/datetime';
 import {
   CANCEL_TEXT,
   DISABLED_NO_SOURCE,
   DISABLED_REMOTE_MISSING,
   EMPTY_TEXT,
-  LATEST_TAG,
-  LOCAL_DB_TIME_LABEL,
-  PRUNE_TAG,
   PULL_LOCAL_NEWER_HINT,
+  PULL_HINT,
   PULL_MODAL_TITLE,
-  PULL_STEPS,
-  PULL_TARGET_LABEL,
   PULL_TEXT,
-  PULL_WARNING,
-  PUSH_LOCAL_SAFE,
+  PUSH_HINT,
   PUSH_MODAL_TITLE,
   PUSH_REMOTE_NEWER_HINT,
-  PUSH_STEPS,
   PUSH_TEXT,
-  REMOTE_DIR_LABEL,
-  REMOTE_SNAPSHOT_TIME_LABEL,
   SNAPSHOT_LIST_LABEL,
-  STEPS_LABEL,
 } from '../constants';
-import { formatSnapshotTime } from '../utils';
+import ModalTitle from './components/ModalTitle';
+import SnapshotPreviewList from './components/SnapshotPreviewList';
+import SyncCompare from './components/SyncCompare';
+import type { Direction } from './types';
+import { buildSnapshotRows, getNewerSide } from './utils';
 import styles from './SyncConfirmModal.module.css';
-
-type Direction = 'push' | 'pull';
 
 type Props = {
   open: boolean;
@@ -42,7 +32,7 @@ type Props = {
   onConfirm: () => void;
 };
 
-/** 同步确认弹窗：展示云盘快照实况与本次操作影响，确认后才真正执行 */
+/** 同步确认弹窗：展示本机与云盘新旧、执行后的快照变化，确认后才真正执行 */
 export default function SyncConfirmModal({
   open,
   direction,
@@ -64,33 +54,24 @@ export default function SyncConfirmModal({
       ? DISABLED_NO_SOURCE
       : null;
 
-  // 新旧比较只在两侧时间都已知时给结论，避免误报
-  const remoteNewer =
-    preview?.latestSnapshotModified && preview?.localDbModified
-      ? dayjs(preview.latestSnapshotModified).isAfter(dayjs(preview.localDbModified))
-      : false;
-  const localNewer =
-    preview?.latestSnapshotModified && preview?.localDbModified
-      ? dayjs(preview.latestSnapshotModified).isBefore(dayjs(preview.localDbModified))
-      : false;
-  const conflictHint = isPush
-    ? remoteNewer
+  const newer = getNewerSide(preview);
+  // 只在目标一侧更新时提示：推送怕盖掉云盘较新的快照，拉取怕盖掉本机较新的数据
+  const conflictHint =
+    isPush && newer === 'remote'
       ? PUSH_REMOTE_NEWER_HINT
-      : null
-    : localNewer
-      ? PULL_LOCAL_NEWER_HINT
-      : null;
+      : !isPush && newer === 'local'
+        ? PULL_LOCAL_NEWER_HINT
+        : null;
 
   return (
     <Modal
       open={open}
       title={
-        <span className={styles.title}>
-          {isPush ? PUSH_MODAL_TITLE : PULL_MODAL_TITLE}
-          <Tooltip title={isPush ? PUSH_LOCAL_SAFE : PULL_WARNING}>
-            <QuestionCircleOutlined className={styles.titleHint} />
-          </Tooltip>
-        </span>
+        <ModalTitle
+          title={isPush ? PUSH_MODAL_TITLE : PULL_MODAL_TITLE}
+          hint={isPush ? PUSH_HINT : PULL_HINT}
+          remoteDir={preview?.remoteDir}
+        />
       }
       mask={{ closable: !submitting }}
       onCancel={onCancel}
@@ -103,7 +84,6 @@ export default function SyncConfirmModal({
             <span className={styles.confirmWrap}>
               <Button
                 type="primary"
-                danger={!isPush}
                 loading={submitting}
                 disabled={confirmDisabled}
                 onClick={onConfirm}
@@ -115,97 +95,34 @@ export default function SyncConfirmModal({
         </Flex>
       }
     >
-      <div className={styles.row}>
-        <span className={styles.label}>{REMOTE_DIR_LABEL}</span>
-        <Typography.Text className={styles.value} ellipsis={{ tooltip: preview?.remoteDir }}>
-          {preview?.remoteDir}
-        </Typography.Text>
-      </div>
+      <Flex vertical gap={20} className={styles.content}>
+        <SyncCompare
+          direction={direction}
+          localTime={preview?.localDbModified}
+          remoteTime={preview?.latestSnapshotModified}
+          newer={newer}
+          conflictHint={conflictHint}
+        />
 
-      <div className={styles.row}>
-        <span className={styles.label}>{LOCAL_DB_TIME_LABEL}</span>
-        <Typography.Text className={styles.value}>
-          {preview?.localDbModified ? formatDateTime(preview.localDbModified) : EMPTY_TEXT}
-        </Typography.Text>
-      </div>
+        {loading ? (
+          <Flex justify="center" className={styles.loading}>
+            <Spin />
+          </Flex>
+        ) : null}
 
-      <div className={styles.row}>
-        <span className={styles.label}>{REMOTE_SNAPSHOT_TIME_LABEL}</span>
-        <Typography.Text className={styles.value}>
-          {preview?.latestSnapshotModified
-            ? formatDateTime(preview.latestSnapshotModified)
-            : EMPTY_TEXT}
-        </Typography.Text>
-      </div>
-
-      {conflictHint ? (
-        <Alert className={styles.hint} type="warning" showIcon title={conflictHint} />
-      ) : null}
-
-      {loading ? (
-        <div className={styles.center}>
-          <Spin />
-        </div>
-      ) : null}
-
-      {preview && preview.remoteDirExists ? (
-        <>
-          <div className={styles.block}>
-            <Typography.Text type="secondary" className={styles.blockTitle}>
-              {STEPS_LABEL}
-            </Typography.Text>
-            <ol className={styles.steps}>
-              {(isPush ? PUSH_STEPS : PULL_STEPS).map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          </div>
-
-          {!isPush ? (
-            <div className={styles.block}>
-              <Typography.Text type="secondary" className={styles.blockTitle}>
-                {PULL_TARGET_LABEL}
-              </Typography.Text>
-              {preview.latestSnapshot ? (
-                <Tooltip title={preview.latestSnapshot}>
-                  <Tag color="blue">{formatSnapshotTime(preview.latestSnapshot)}</Tag>
-                </Tooltip>
-              ) : (
-                <Typography.Text type="secondary">{EMPTY_TEXT}</Typography.Text>
-              )}
-            </div>
-          ) : null}
-
-          <div className={styles.block}>
+        {preview && preview.remoteDirExists ? (
+          <Flex vertical gap={8}>
             <Typography.Text type="secondary" className={styles.blockTitle}>
               {SNAPSHOT_LIST_LABEL}
             </Typography.Text>
-            {preview.snapshots.length > 0 ? (
-              <Listy
-                items={[...preview.snapshots].reverse()}
-                rowKey={(name) => name}
-                itemRender={(name) => (
-                  <div className={styles.snapshotRow}>
-                    <Tooltip title={name}>
-                      <span>{formatSnapshotTime(name)}</span>
-                    </Tooltip>
-                    <span className={styles.tags}>
-                      {name === preview.latestSnapshot ? (
-                        <Tag color="blue">{LATEST_TAG}</Tag>
-                      ) : null}
-                      {isPush && preview.prunableSnapshots.includes(name) ? (
-                        <Tag color="error">{PRUNE_TAG}</Tag>
-                      ) : null}
-                    </span>
-                  </div>
-                )}
-              />
+            {isPush || preview.snapshots.length > 0 ? (
+              <SnapshotPreviewList rows={buildSnapshotRows(preview, isPush)} />
             ) : (
               <Typography.Text type="secondary">{EMPTY_TEXT}</Typography.Text>
             )}
-          </div>
-        </>
-      ) : null}
+          </Flex>
+        ) : null}
+      </Flex>
     </Modal>
   );
 }

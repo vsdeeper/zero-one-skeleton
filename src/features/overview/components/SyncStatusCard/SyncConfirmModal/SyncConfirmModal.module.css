@@ -1,74 +1,16 @@
-.row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.label {
-  flex-shrink: 0;
-  width: 96px;
-  white-space: nowrap;
-  color: var(--app-color-text-secondary);
-}
-
-.value {
-  flex: 1;
-  min-width: 0;
-}
-
-.block {
-  margin-bottom: 16px;
+/* 叠加 antd 标题下 8px、底栏上 12px 后，上下都与区块间距一致为 20px */
+.content {
+  padding-block: 12px 8px;
 }
 
 .blockTitle {
-  display: block;
-  margin-bottom: 8px;
+  font-size: var(--app-font-size-sm);
 }
 
-.steps {
-  margin: 0;
-  padding-left: 20px;
-}
-
-.steps li {
-  margin-bottom: 4px;
-}
-
-.snapshotRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.tags {
-  display: inline-flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.center {
-  display: flex;
-  justify-content: center;
+.loading {
   padding: 24px 0;
-}
-
-.title {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.titleHint {
-  color: var(--app-color-text-secondary);
-  cursor: help;
 }
 
 .confirmWrap {
   display: inline-block;
-}
-
-.hint {
-  margin-bottom: 16px;
 }

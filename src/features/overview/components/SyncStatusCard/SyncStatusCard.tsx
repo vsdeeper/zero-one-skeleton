@@ -154,7 +154,6 @@ export default function SyncStatusCard() {
             {PUSH_TEXT}
           </Button>
           <Button
-            type="primary"
             danger
             icon={<CloudDownloadOutlined />}
             loading={pull.isPending}
