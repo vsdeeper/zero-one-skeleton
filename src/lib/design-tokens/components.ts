@@ -13,5 +13,10 @@ export const componentTokens: ThemeConfig['components'] = {
     headerHeight: 56,
     headerPadding: '0 24px',
   },
-  // Button: { borderRadius: 8 },
+  Button: {
+    // 去掉按钮投影，扁平风格与整体更协调
+    primaryShadow: 'none',
+    defaultShadow: 'none',
+    dangerShadow: 'none',
+  },
 };

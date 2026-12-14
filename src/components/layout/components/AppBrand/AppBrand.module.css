@@ -1,21 +1,14 @@
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   height: 64px;
   padding: 16px;
 }
 
+/* 与应用图标同源（src-tauri/icons/128x128.png），换图标时一并替换 */
 .logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  flex: none;
   width: 32px;
   height: 32px;
-  color: #fff;
-  font-size: 16px;
-  background: var(--app-color-primary);
-  border-radius: 8px;
+  border-radius: var(--app-border-radius-lg);
 }
 
 .name {

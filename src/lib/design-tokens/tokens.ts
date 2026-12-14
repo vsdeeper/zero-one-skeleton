@@ -1,5 +1,13 @@
 import type { ThemeConfig } from 'antd';
 
+/** logo 品牌黑 */
+const BRAND_INK = '#0A0A0A';
+/**
+ * 主色：logo 品牌青 #59DAC6 同色相（171°）提饱和、降明度，亮青配白字对比度不足；
+ * HSV 明度不能再低，antd 色板浅阶只在主色明度上递增，低于约 0.72 派生的浅底会发灰
+ */
+const BRAND_PRIMARY = '#13C2A8';
+
 /**
  * 全局主题 Token（种子 + 别名级别）
  * 改这里即可影响整个应用的视觉风格
@@ -8,17 +16,18 @@ import type { ThemeConfig } from 'antd';
  */
 export const seedTokens = {
   // ===== 品牌色 =====
-  colorPrimary: '#1677ff',
+  colorPrimary: BRAND_PRIMARY,
 
   // ===== 语义色 =====
-  colorSuccess: '#52c41a',
+  // 偏蓝的绿，避免默认黄绿与品牌青并排时色调打架
+  colorSuccess: '#22C55E',
   colorWarning: '#faad14',
   colorError: '#ff4d4f',
-  colorInfo: '#1677ff',
+  colorInfo: BRAND_PRIMARY,
 
   // ===== 背景 / 前景（生成 --app-color-bg-base / --app-color-text-base 等）=====
   colorBgBase: '#ffffff',
-  colorTextBase: '#141414',
+  colorTextBase: BRAND_INK,
   colorBgLayout: '#f9fafb',
 
   // ===== 圆角 =====
@@ -44,7 +53,8 @@ export const seedTokens = {
  */
 export const darkSeedTokens = {
   ...seedTokens,
-  colorBgBase: '#141414',
+  // 略亮于侧栏 BRAND_INK，内容区与侧栏保留层次
+  colorBgBase: '#121212',
   colorTextBase: '#ffffff',
-  colorBgLayout: '#0d0d0d',
+  colorBgLayout: BRAND_INK,
 } satisfies ThemeConfig['token'];
