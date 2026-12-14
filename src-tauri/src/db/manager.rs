@@ -99,8 +99,18 @@ impl DbManager {
         Ok(())
     }
 
-    /// 导出同步快照。VACUUM INTO 的产物是回滚日志模式，这里转成与主库一致的 WAL：
-    /// 否则换库后首次连接切换日志模式会改写文件头，快照的修改时间随之丢失
+    /// 把 WAL 合并回主库并截断。之后关闭连接不再写主库，主库修改时间只随新的写入变化；
+    /// 有读者占用时可能只合并一部分，调用方按尽力而为处理
+    pub async fn checkpoint(&self) -> Result<(), AppError> {
+        let pool = self.get_pool().await?;
+        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&pool)
+            .await?;
+        Ok(())
+    }
+
+    /// 导出同步快照。VACUUM INTO 的产物是回滚日志模式，这里转成与主库一致的 WAL，
+    /// 换库后首次连接无需再切换日志模式改写文件头
     pub async fn export_snapshot(&self, dest: &Path) -> Result<(), AppError> {
         self.vacuum_into(dest).await?;
         let conn = SqliteConnectOptions::new()

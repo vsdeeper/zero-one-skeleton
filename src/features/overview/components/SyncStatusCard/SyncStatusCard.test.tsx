@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+﻿import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -27,7 +27,8 @@ const preview = {
   localDbModified: '2026-01-01T00:00:00Z',
   snapshots: [],
   latestSnapshot: null,
-  latestSnapshotModified: '2026-01-02T00:00:00Z',
+  localChanged: null,
+  remoteChanged: null,
   prunableSnapshots: [],
   snapshotKeep: 3,
 };

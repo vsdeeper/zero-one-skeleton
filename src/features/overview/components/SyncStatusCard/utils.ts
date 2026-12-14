@@ -18,3 +18,11 @@ export function formatSnapshotTime(name: string): string {
   const time = `${year}-${month}-${day} ${hour}:${minute}${second ? `:${second}` : ''}`;
   return serial ? `${time} #${serial}` : time;
 }
+
+/** 从快照名解析推送时间（按本机时区解释文件名时间）；无法识别时返回 null */
+export function parseSnapshotTime(name: string): Date | null {
+  const match = SNAPSHOT_NAME.exec(name);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second = '0'] = match;
+  return new Date(+year, +month - 1, +day, +hour, +minute, +second);
+}

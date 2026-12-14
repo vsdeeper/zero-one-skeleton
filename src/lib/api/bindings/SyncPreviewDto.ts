@@ -5,7 +5,7 @@
  */
 export type SyncPreviewDto = { remoteDir: string, remoteDirExists: boolean, 
 /**
- * 本地库最后修改时间，取主库与 WAL 文件修改时间的较大值
+ * 本地库最后修改时间，取主库与非空 WAL 文件修改时间的较大值
  */
 localDbModified?: string | null, 
 /**
@@ -13,13 +13,17 @@ localDbModified?: string | null,
  */
 snapshots: Array<string>, 
 /**
- * 云盘最新快照，拉取时将使用它
+ * 云盘最新快照，拉取时将使用它；文件名即推送时间
  */
 latestSnapshot: string | null, 
 /**
- * 云盘最新快照的最后修改时间，用于和本地库比较新旧
+ * 上次成功同步后本机库是否有写入；无同步基准或读不到本地库时为 null
  */
-latestSnapshotModified?: string | null, 
+localChanged?: boolean | null, 
+/**
+ * 上次成功同步后云盘是否出现了别的最新快照；无同步基准或云盘目录不可用时为 null
+ */
+remoteChanged?: boolean | null, 
 /**
  * 推送后预计被清理的旧快照（推送会新增一份，故按保留份数减一推算）
  */

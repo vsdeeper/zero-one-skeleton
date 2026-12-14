@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+﻿import { render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
       localDbModified: null,
       snapshots: [],
       latestSnapshot: null,
-      latestSnapshotModified: null,
+      localChanged: null,
+      remoteChanged: null,
       prunableSnapshots: [],
       snapshotKeep: 3,
     })),

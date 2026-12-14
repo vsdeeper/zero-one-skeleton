@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use chrono::{DateTime, Utc};
 
@@ -16,11 +17,14 @@ pub(super) fn preview(paths: &ResolvedPaths) -> AppResult<SyncPreviewDto> {
     let data = SyncData::load(&paths.sync_path);
     let remote_dir = PathBuf::from(data.remote_data_dir.trim());
     let remote_dir_exists = remote_dir.is_dir();
-    let local_db_modified = paths.target.file_path().and_then(local_db_modified);
+    let local_db_modified = paths
+        .target
+        .file_path()
+        .and_then(local_data_mtime)
+        .map(DateTime::<Utc>::from);
 
     let mut snapshots = Vec::new();
     let mut latest_snapshot = None;
-    let mut latest_snapshot_modified = None;
     let mut prunable_snapshots = Vec::new();
 
     if remote_dir_exists {
@@ -38,11 +42,18 @@ pub(super) fn preview(paths: &ResolvedPaths) -> AppResult<SyncPreviewDto> {
         });
 
         latest_snapshot = snapshot::pick_latest(&names);
-        latest_snapshot_modified = latest_snapshot
-            .as_ref()
-            .and_then(|name| modified_time(&remote_dir.join(name)));
         prunable_snapshots = snapshot::prunable(&names, snapshot::SNAPSHOT_KEEP - 1);
     }
+
+    let baseline = data.baseline.as_ref();
+    let local_changed = baseline
+        .zip(local_db_modified)
+        .map(|(baseline, modified)| modified > baseline.local_modified);
+    let remote_changed = baseline.filter(|_| remote_dir_exists).map(|baseline| {
+        latest_snapshot
+            .as_ref()
+            .is_some_and(|name| *name != baseline.snapshot_name)
+    });
 
     Ok(SyncPreviewDto {
         remote_dir: data.remote_data_dir,
@@ -50,29 +61,23 @@ pub(super) fn preview(paths: &ResolvedPaths) -> AppResult<SyncPreviewDto> {
         local_db_modified,
         snapshots,
         latest_snapshot,
-        latest_snapshot_modified,
+        local_changed,
+        remote_changed,
         prunable_snapshots,
         snapshot_keep: snapshot::SNAPSHOT_KEEP,
     })
 }
 
-/// 读取本地库最后修改时间：取主库与 WAL 的较大值，
-/// 覆盖数据仍停留在 WAL、主库未 checkpoint 时主库时间偏旧的情况
-fn local_db_modified(local_db: &Path) -> Option<DateTime<Utc>> {
+/// 读取本地库最后修改时间：取主库与非空 WAL 的较大值。
+/// 数据可能仍停留在 WAL、主库未合并；空 WAL 是打开连接时新建的，不代表写入
+pub(super) fn local_data_mtime(local_db: &Path) -> Option<SystemTime> {
     let wal = PathBuf::from(format!("{}-wal", local_db.to_string_lossy()));
-    [local_db, wal.as_path()]
-        .iter()
-        .filter_map(|path| modified_time(path))
-        .max()
-}
-
-/// 不 follow reparse point 地读取 mtime
-fn modified_time(path: &Path) -> Option<DateTime<Utc>> {
-    fs::symlink_metadata(path)
-        .ok()?
-        .modified()
+    let wal_mtime = fs::symlink_metadata(&wal)
         .ok()
-        .map(DateTime::<Utc>::from)
+        .filter(|meta| meta.len() > 0)
+        .and_then(|meta| meta.modified().ok());
+    let db_mtime = fs::symlink_metadata(local_db).ok()?.modified().ok();
+    db_mtime.max(wal_mtime)
 }
 
 #[cfg(test)]
@@ -149,6 +154,27 @@ mod tests {
     }
 
     #[test]
+    fn ignores_empty_wal() {
+        let base = temp_dir("empty-wal");
+        let remote = base.join("remote");
+        std::fs::create_dir_all(&remote).unwrap();
+        let paths = build(&base, &remote);
+        let local_db = paths.data_dir.join(DB_FILE_NAME);
+        std::fs::write(&local_db, b"x").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let wal = PathBuf::from(format!("{}-wal", local_db.to_string_lossy()));
+        std::fs::write(&wal, b"").unwrap();
+
+        let dto = preview(&paths).unwrap();
+
+        let expected =
+            DateTime::<Utc>::from(std::fs::metadata(&local_db).unwrap().modified().unwrap());
+        assert_eq!(dto.local_db_modified, Some(expected));
+
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
     fn lists_snapshots_sorted_and_picks_latest() {
         let base = temp_dir("sorted");
         let remote = base.join("remote");
@@ -176,8 +202,10 @@ mod tests {
             dto.latest_snapshot,
             Some("app-20261205-1000.db".to_string())
         );
-        assert!(dto.latest_snapshot_modified.is_some());
         assert_eq!(dto.snapshot_keep, 3);
+        // 没有同步基准时无法判断哪一侧有改动
+        assert_eq!(dto.local_changed, None);
+        assert_eq!(dto.remote_changed, None);
 
         std::fs::remove_dir_all(&base).unwrap();
     }

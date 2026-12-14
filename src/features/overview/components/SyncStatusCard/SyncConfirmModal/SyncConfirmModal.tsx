@@ -5,21 +5,20 @@ import {
   DISABLED_NO_SOURCE,
   DISABLED_REMOTE_MISSING,
   EMPTY_TEXT,
-  PULL_LOCAL_NEWER_HINT,
   PULL_HINT,
   PULL_MODAL_TITLE,
   PULL_TEXT,
   PUSH_HINT,
   PUSH_MODAL_TITLE,
-  PUSH_REMOTE_NEWER_HINT,
   PUSH_TEXT,
   SNAPSHOT_LIST_LABEL,
 } from '../constants';
+import { parseSnapshotTime } from '../utils';
 import ModalTitle from './components/ModalTitle';
 import SnapshotPreviewList from './components/SnapshotPreviewList';
 import SyncCompare from './components/SyncCompare';
 import type { Direction } from './types';
-import { buildSnapshotRows, getNewerSide } from './utils';
+import { buildSnapshotRows, getConflictHint, getSyncChanges } from './utils';
 import styles from './SyncConfirmModal.module.css';
 
 type Props = {
@@ -54,14 +53,9 @@ export default function SyncConfirmModal({
       ? DISABLED_NO_SOURCE
       : null;
 
-  const newer = getNewerSide(preview);
-  // 只在目标一侧更新时提示：推送怕盖掉云盘较新的快照，拉取怕盖掉本机较新的数据
-  const conflictHint =
-    isPush && newer === 'remote'
-      ? PUSH_REMOTE_NEWER_HINT
-      : !isPush && newer === 'local'
-        ? PULL_LOCAL_NEWER_HINT
-        : null;
+  const changes = getSyncChanges(preview);
+  const conflictHint = getConflictHint(changes, isPush);
+  const remoteTime = preview?.latestSnapshot ? parseSnapshotTime(preview.latestSnapshot) : null;
 
   return (
     <Modal
@@ -99,8 +93,8 @@ export default function SyncConfirmModal({
         <SyncCompare
           direction={direction}
           localTime={preview?.localDbModified}
-          remoteTime={preview?.latestSnapshotModified}
-          newer={newer}
+          remoteTime={remoteTime}
+          changes={changes}
           conflictHint={conflictHint}
         />
 

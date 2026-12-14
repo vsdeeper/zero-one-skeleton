@@ -9,15 +9,10 @@ pub const SNAPSHOT_KEEP: usize = 3;
 pub const SNAPSHOT_PREFIX: &str = "app-";
 pub const SNAPSHOT_SUFFIX: &str = ".db";
 
-/// 生成快照文件名；with_seconds 为真时带秒，用于避开同一分钟已存在的文件。
+/// 生成精确到秒的快照文件名。
 /// 用系统本地时区，文件名时间与系统时钟显示一致；名称同时是排序键，跨时区机器混用时排序以各自本地时间为准
-pub fn snapshot_file_name(with_seconds: bool) -> String {
-    let now = Local::now();
-    let body = if with_seconds {
-        now.format("%Y%m%d-%H%M%S").to_string()
-    } else {
-        now.format("%Y%m%d-%H%M").to_string()
-    };
+pub fn snapshot_file_name() -> String {
+    let body = Local::now().format("%Y%m%d-%H%M%S");
     format!("{SNAPSHOT_PREFIX}{body}{SNAPSHOT_SUFFIX}")
 }
 
@@ -82,15 +77,11 @@ pub fn prunable(names: &[String], keep: usize) -> Vec<String> {
         .collect()
 }
 
-/// 分配一个在目标目录不存在的快照名；依次尝试分钟、秒、序号。
+/// 分配一个在目标目录不存在的快照名；同一秒已存在时追加序号。
 /// 名称耗尽属于极端情况，返回错误而不是 panic，避免中断同步任务。
 pub fn allocate_name(exists: impl Fn(&str) -> bool) -> AppResult<String> {
-    let minute = snapshot_file_name(false);
-    if !exists(&minute) {
-        return Ok(minute);
-    }
-    let second = snapshot_file_name(true);
-    if !exists(&second) && snapshot_sort_key(&second) > snapshot_sort_key(&minute) {
+    let second = snapshot_file_name();
+    if !exists(&second) {
         return Ok(second);
     }
     let base = second.strip_suffix(SNAPSHOT_SUFFIX).unwrap_or(&second);

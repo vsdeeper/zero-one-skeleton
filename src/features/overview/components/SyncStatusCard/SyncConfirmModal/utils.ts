@@ -1,16 +1,24 @@
-import dayjs from 'dayjs';
 import type { SyncPreview } from '@/lib/api';
-import { NEW_SNAPSHOT_LABEL } from '../constants';
+import {
+  NEW_SNAPSHOT_LABEL,
+  PULL_DIVERGED_HINT,
+  PULL_LOCAL_NEWER_HINT,
+  PUSH_DIVERGED_HINT,
+  PUSH_REMOTE_NEWER_HINT,
+} from '../constants';
 import { formatSnapshotTime } from '../utils';
-import type { NewerSide, SnapshotRow } from './types';
+import type { SnapshotRow, SyncChanges } from './types';
 
-/** 比较本机库与云盘最新快照的修改时间，两侧都已知才给结论，避免误报 */
-export function getNewerSide(preview?: SyncPreview): NewerSide {
-  const local = preview?.localDbModified;
-  const remote = preview?.latestSnapshotModified;
-  if (!local || !remote) return null;
-  if (dayjs(remote).isAfter(dayjs(local))) return 'remote';
-  if (dayjs(remote).isBefore(dayjs(local))) return 'local';
+/** 上次成功同步后各侧是否有改动，由后端按同步记录判断；未知按无改动处理，避免误报 */
+export function getSyncChanges(preview?: SyncPreview): SyncChanges {
+  return { local: Boolean(preview?.localChanged), remote: Boolean(preview?.remoteChanged) };
+}
+
+/** 只在将被覆盖的一侧有改动时提示：推送怕盖掉云盘的改动，拉取怕盖掉本机的改动 */
+export function getConflictHint(changes: SyncChanges, isPush: boolean): string | null {
+  const diverged = changes.local && changes.remote;
+  if (isPush && changes.remote) return diverged ? PUSH_DIVERGED_HINT : PUSH_REMOTE_NEWER_HINT;
+  if (!isPush && changes.local) return diverged ? PULL_DIVERGED_HINT : PULL_LOCAL_NEWER_HINT;
   return null;
 }
 

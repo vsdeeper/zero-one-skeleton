@@ -1,7 +1,8 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+
+use chrono::{DateTime, Utc};
 
 use crate::db::inspect;
 use crate::db::manager::{supported_schema_version, DbManager};
@@ -13,13 +14,18 @@ use crate::error::{AppError, AppResult};
 
 use super::config::has_marker;
 use super::data::SyncData;
-use super::{blocking, mirror, snapshot};
+use super::{blocking, mirror, preview, snapshot};
 
 /// 推送：本地数据 → 云盘新快照，返回更新后的同步数据
 pub async fn push(manager: &DbManager, paths: &ResolvedPaths) -> AppResult<SyncDataDto> {
     match run_push(manager, paths).await {
-        Ok((snapshot_name, schema_version)) => persist(paths, |data| {
-            data.record_success(SyncDirection::Push, snapshot_name, schema_version)
+        Ok((snapshot_name, schema_version, local_modified)) => persist(paths, |data| {
+            data.record_success(
+                SyncDirection::Push,
+                snapshot_name,
+                schema_version,
+                local_modified,
+            )
         }),
         Err(err) => fail(paths, SyncDirection::Push, err),
     }
@@ -34,32 +40,52 @@ pub async fn pull(manager: &DbManager, paths: &ResolvedPaths) -> AppResult<SyncD
             tracing::warn!("同步后数据库重连失败: {err}");
         }
     }
-    // 重连可能改写文件头并推动 mtime；再按云盘快照写回，供同步预览比较新旧
-    if let Ok((ref snapshot_name, _)) = result {
-        let paths = paths.clone();
-        let snapshot_name = snapshot_name.clone();
-        if let Err(err) =
-            blocking(move || restore_local_db_mtime(&paths, &snapshot_name).map_err(io_to_sync))
-                .await
-        {
-            tracing::warn!("恢复本地库修改时间失败: {err}");
-        }
-    }
     match result {
-        Ok((snapshot_name, schema_version)) => persist(paths, |data| {
-            data.record_success(SyncDirection::Pull, snapshot_name, schema_version)
-        }),
+        Ok((snapshot_name, schema_version)) => {
+            // 重连可能改写文件头，基准须在重连之后读取
+            let local_modified = settle_local_modified(manager, paths).await;
+            persist(paths, |data| {
+                data.record_success(
+                    SyncDirection::Pull,
+                    snapshot_name,
+                    schema_version,
+                    local_modified,
+                )
+            })
+        }
         Err(err) => fail(paths, SyncDirection::Pull, err),
     }
 }
 
-/// 推送编排：VACUUM INTO 在本地生成一致快照，再镜像文件并上传快照
-async fn run_push(manager: &DbManager, paths: &ResolvedPaths) -> AppResult<(String, Option<u32>)> {
+/// 合并 WAL 后读取本地库修改时间，作为同步基准。
+/// 合并后关闭连接不会再写主库，否则基准之后的一次关库合并会被误判为本机有改动
+async fn settle_local_modified(
+    manager: &DbManager,
+    paths: &ResolvedPaths,
+) -> Option<DateTime<Utc>> {
+    if let Err(err) = manager.checkpoint().await {
+        tracing::warn!("同步后合并 WAL 失败: {err}");
+    }
+    paths
+        .target
+        .file_path()
+        .and_then(preview::local_data_mtime)
+        .map(DateTime::<Utc>::from)
+}
+
+/// 推送编排：VACUUM INTO 在本地生成一致快照，再镜像文件并上传快照；
+/// 返回快照名、schema 版本与导出前的本地库修改时间
+async fn run_push(
+    manager: &DbManager,
+    paths: &ResolvedPaths,
+) -> AppResult<(String, Option<u32>, Option<DateTime<Utc>>)> {
     local_db_path(paths)?;
     let remote_dir = {
         let paths = paths.clone();
         blocking(move || remote_dir_of(&paths)).await?
     };
+    // 在导出前取基准：推送期间的写入只会让本机显示有改动，不会漏报
+    let local_modified = settle_local_modified(manager, paths).await;
 
     // VACUUM INTO 读的是一个事务内的一致视图，含 WAL 中尚未合并的数据，推送期间的写入不会撕裂快照
     let tmp = paths.data_dir.join(DB_SNAPSHOT_TMP_FILE_NAME);
@@ -72,7 +98,7 @@ async fn run_push(manager: &DbManager, paths: &ResolvedPaths) -> AppResult<(Stri
         let data_dir = paths.data_dir.clone();
         let tmp = tmp.clone();
         let name = blocking(move || upload(&data_dir, &remote_dir, &tmp)).await?;
-        Ok((name, schema_version))
+        Ok((name, schema_version, local_modified))
     }
     .await;
     let _ = remove_snapshot_tmp(&tmp);
@@ -87,8 +113,7 @@ fn upload(data_dir: &Path, remote_dir: &Path, local_snapshot: &Path) -> AppResul
 
     let name = snapshot::allocate_name(|candidate| remote_dir.join(candidate).exists())?;
     let target = remote_dir.join(&name);
-    // Linux 的 fs::copy 不保留 mtime，显式对齐以便预览比较
-    if let Err(err) = copy_preserving_mtime(local_snapshot, &target) {
+    if let Err(err) = fs::copy(local_snapshot, &target) {
         let _ = fs::remove_file(&target);
         return Err(AppError::Sync(format!("上传快照失败: {err}")));
     }
@@ -136,7 +161,6 @@ async fn replace_from_remote(
     let data_dir = paths.data_dir.clone();
     let local_db = local_db.to_path_buf();
     let partial = partial.to_path_buf();
-    let snapshot_name = remote_name.clone();
     blocking(move || {
         mirror::mirror(&remote_dir, &data_dir)
             .map_err(|err| pull_error(format!("镜像云盘数据失败: {err}"), &backup))?;
@@ -144,13 +168,7 @@ async fn replace_from_remote(
         remove_wal_files(&local_db)
             .map_err(|err| pull_error(format!("清理本地 WAL 副档失败: {err}"), &backup))?;
         fs::rename(&partial, &local_db)
-            .map_err(|err| pull_error(format!("替换本地库失败: {err}"), &backup))?;
-        // 换库后先沿用快照 mtime；重连后再恢复一次（见 pull）
-        let mtime = fs::metadata(remote_dir.join(&snapshot_name))
-            .and_then(|meta| meta.modified())
-            .map_err(|err| pull_error(format!("读取快照修改时间失败: {err}"), &backup))?;
-        set_mtime(&local_db, mtime)
-            .map_err(|err| pull_error(format!("写入本地库修改时间失败: {err}"), &backup))
+            .map_err(|err| pull_error(format!("替换本地库失败: {err}"), &backup))
     })
     .await?;
 
@@ -162,49 +180,9 @@ fn download_latest(paths: &ResolvedPaths, partial: &Path) -> AppResult<(PathBuf,
     let remote_dir = remote_dir_of(paths)?;
     let name = snapshot::pick_latest(&read_dir_names(&remote_dir))
         .ok_or_else(|| AppError::Sync("云盘上没有任何快照".to_string()))?;
-    copy_preserving_mtime(&remote_dir.join(&name), partial)
+    fs::copy(remote_dir.join(&name), partial)
         .map_err(|err| AppError::Sync(format!("复制云盘快照失败: {err}")))?;
     Ok((remote_dir, name))
-}
-
-/// 重连后把本地库 mtime 再对齐到云盘快照（同步预览靠它比较新旧）
-fn restore_local_db_mtime(paths: &ResolvedPaths, snapshot_name: &str) -> io::Result<()> {
-    let local_db = paths
-        .target
-        .file_path()
-        .ok_or_else(|| io::Error::other("内存库不支持同步"))?;
-    let remote_dir = match remote_dir_of(paths) {
-        Ok(dir) => dir,
-        Err(err) => return Err(io::Error::other(err.to_string())),
-    };
-    let mtime = fs::metadata(remote_dir.join(snapshot_name))?.modified()?;
-    set_mtime(local_db, mtime)
-}
-
-/// 复制文件并保留源文件修改时间。Linux 上 `fs::copy` 只复制内容与权限。
-fn copy_preserving_mtime(from: &Path, to: &Path) -> io::Result<u64> {
-    let modified = fs::metadata(from)?.modified()?;
-    let bytes = fs::copy(from, to)?;
-    set_mtime(to, modified)?;
-    Ok(bytes)
-}
-
-/// 设置文件修改时间；Windows 用 `FILE_WRITE_ATTRIBUTES`，避免与已打开的 SQLite 抢独占锁
-fn set_mtime(path: &Path, modified: SystemTime) -> io::Result<()> {
-    #[cfg(windows)]
-    {
-        use std::fs::OpenOptions;
-        use std::os::windows::fs::OpenOptionsExt;
-        const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
-        OpenOptions::new()
-            .access_mode(FILE_WRITE_ATTRIBUTES)
-            .open(path)?
-            .set_modified(modified)
-    }
-    #[cfg(not(windows))]
-    {
-        fs::File::open(path)?.set_modified(modified)
-    }
 }
 
 /// 校验下载的快照：能打开、结构完好、schema 不高于本应用支持的版本；返回快照的 schema 版本
@@ -454,6 +432,39 @@ mod tests {
         cleanup(manager, base, remote).await;
     }
 
+    /// 推送后两侧无改动；重启（关池重连）不算改动，真实写入与其他设备推送才算
+    #[tokio::test]
+    async fn push_records_baseline_for_preview() {
+        let base = temp_dir("push-baseline");
+        let remote = temp_dir("push-baseline-remote");
+        let paths = build_paths(&base, &remote);
+        let manager = connected(&paths).await;
+        let changes = |paths: &ResolvedPaths| {
+            let dto = preview::preview(paths).unwrap();
+            (dto.local_changed, dto.remote_changed)
+        };
+
+        push(&manager, &paths).await.unwrap();
+        assert_eq!(changes(&paths), (Some(false), Some(false)));
+
+        manager.close().await.unwrap();
+        manager.connect().await.unwrap();
+        assert_eq!(changes(&paths), (Some(false), Some(false)));
+
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        let pool = manager.get_pool().await.unwrap();
+        sqlx::query("CREATE TABLE local_edit (x INTEGER)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert_eq!(changes(&paths), (Some(true), Some(false)));
+
+        fs::write(remote.join("app-29991231-235959.db"), b"x").unwrap();
+        assert_eq!(changes(&paths), (Some(true), Some(true)));
+
+        cleanup(manager, base, remote).await;
+    }
+
     #[tokio::test]
     async fn push_rejects_remote_without_marker() {
         let base = temp_dir("no-marker");
@@ -486,14 +497,10 @@ mod tests {
 
         let dto = pull(&manager, &paths).await.unwrap();
 
-        // 同步预览靠修改时间比较新旧：换库后本地库应沿用快照的修改时间
-        let snapshot_name = dto.snapshot_name.clone().unwrap();
-        let modified = |path: PathBuf| fs::metadata(path).unwrap().modified().unwrap();
+        let preview = preview::preview(&paths).unwrap();
+        assert_eq!(preview.local_changed, Some(false));
+        assert_eq!(preview.remote_changed, Some(false));
         let local_db = paths.data_dir.join(DB_FILE_NAME);
-        assert_eq!(
-            modified(local_db.clone()),
-            modified(remote.join(&snapshot_name))
-        );
         assert_eq!(fs::read(paths.data_dir.join("note.txt")).unwrap(), b"v1");
         assert!(paths.data_dir.join(DB_BACKUP_FILE_NAME).exists());
         assert!(!partial_path(&local_db).exists());

@@ -25,6 +25,20 @@ pub struct SyncData {
     pub error_message: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema_version: Option<u32>,
+    /// 最近一次成功同步后两侧的状态；失败不覆盖，换云盘目录时清空
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub baseline: Option<SyncBaseline>,
+}
+
+/// 同步基准：同步预览据此判断上次成功同步后哪一侧有改动。
+/// 不比较两侧时间先后——快照名时间是推送时刻，本地库时间是数据写入时刻，两者不可比
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncBaseline {
+    /// 同步后云盘的最新快照；云盘最新快照换了名字即说明其他设备推送过
+    pub snapshot_name: String,
+    /// 同步后本地库的修改时间；之后变晚即说明本机有写入
+    pub local_modified: DateTime<Utc>,
 }
 
 impl SyncData {
@@ -38,21 +52,30 @@ impl SyncData {
             snapshot_name: None,
             error_message: None,
             schema_version: None,
+            baseline: None,
         }
     }
 
-    /// 更新云盘目录，同步状态保持不变
+    /// 更新云盘目录，同步状态保持不变；换了目录时基准失效
     pub fn set_remote_dir(&mut self, remote_data_dir: String) {
+        if self.remote_data_dir != remote_data_dir {
+            self.baseline = None;
+        }
         self.remote_data_dir = remote_data_dir;
     }
 
-    /// 记录一次成功同步
+    /// 记录一次成功同步；local_modified 为同步后本地库修改时间，读不到时基准置空
     pub fn record_success(
         &mut self,
         direction: SyncDirection,
         snapshot_name: String,
         schema_version: Option<u32>,
+        local_modified: Option<DateTime<Utc>>,
     ) {
+        self.baseline = local_modified.map(|local_modified| SyncBaseline {
+            snapshot_name: snapshot_name.clone(),
+            local_modified,
+        });
         self.last_direction = Some(direction);
         self.last_status = Some(SyncResultKind::Success);
         self.last_synced_at = Some(Utc::now());

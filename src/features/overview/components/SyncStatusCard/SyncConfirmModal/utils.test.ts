@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SyncPreview } from '@/lib/api';
-import { buildSnapshotRows, getNewerSide } from './utils';
+import { buildSnapshotRows, getConflictHint, getSyncChanges } from './utils';
 
 const preview: SyncPreview = {
   remoteDir: 'D:/cloud',
@@ -8,23 +8,34 @@ const preview: SyncPreview = {
   localDbModified: '2026-01-01T00:00:00Z',
   snapshots: ['app-20260101-1000.db', 'app-20260102-1000.db'],
   latestSnapshot: 'app-20260102-1000.db',
-  latestSnapshotModified: '2026-01-02T00:00:00Z',
+  localChanged: false,
+  remoteChanged: true,
   prunableSnapshots: ['app-20260101-1000.db'],
   snapshotKeep: 3,
 };
 
-describe('getNewerSide', () => {
-  it('两侧时间都已知时给出较新一侧', () => {
-    expect(getNewerSide(preview)).toBe('remote');
-    expect(getNewerSide({ ...preview, localDbModified: '2026-01-03T00:00:00Z' })).toBe('local');
+describe('getSyncChanges', () => {
+  it('按后端判断给出各侧改动，未知按无改动处理', () => {
+    expect(getSyncChanges(preview)).toEqual({ local: false, remote: true });
+    expect(getSyncChanges({ ...preview, localChanged: null, remoteChanged: null })).toEqual({
+      local: false,
+      remote: false,
+    });
+    expect(getSyncChanges(undefined)).toEqual({ local: false, remote: false });
+  });
+});
+
+describe('getConflictHint', () => {
+  it('只在将被覆盖的一侧有改动时提示', () => {
+    expect(getConflictHint({ local: false, remote: true }, true)).toContain('其他设备推送过');
+    expect(getConflictHint({ local: false, remote: true }, false)).toBeNull();
+    expect(getConflictHint({ local: true, remote: false }, false)).toContain('本机数据有改动');
+    expect(getConflictHint({ local: true, remote: false }, true)).toBeNull();
   });
 
-  it('任一侧未知或时间相同时不下结论', () => {
-    expect(getNewerSide(undefined)).toBeNull();
-    expect(getNewerSide({ ...preview, localDbModified: null })).toBeNull();
-    expect(
-      getNewerSide({ ...preview, localDbModified: preview.latestSnapshotModified }),
-    ).toBeNull();
+  it('两侧都有改动时提示不会合并', () => {
+    expect(getConflictHint({ local: true, remote: true }, true)).toContain('都有改动');
+    expect(getConflictHint({ local: true, remote: true }, false)).toContain('都有改动');
   });
 });
 
