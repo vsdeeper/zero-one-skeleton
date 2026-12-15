@@ -43,8 +43,3 @@ export const WELCOME_TEXT = `欢迎使用 ${APP_NAME}，这是一个基于 Tauri
 
 /** 统计区标题 */
 export const STATS_TITLE = '统计数据';
-
-/** 横幅文案 */
-export const BANNER_TITLE = '探索更多可能';
-export const BANNER_TEXT = '了解架构约定与数据同步机制，快速搭建属于你的桌面应用。';
-export const BANNER_BUTTON_TEXT = '开始使用';
