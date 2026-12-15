@@ -32,7 +32,7 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
   const { settings, upsertEntry, removeEntry } = useProvidersSettings();
   const [form] = Form.useForm<ProviderEditFormValues>();
   const [saving, setSaving] = useState(false);
-  const [hasSecret, setHasSecret] = useState(false);
+  const [secretStatus, setSecretStatus] = useState<{ id: string; has: boolean } | null>(null);
   const [listedModels, setListedModels] = useState<ListedProviderModel[]>([]);
   const [selectOpen, setSelectOpen] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -57,6 +57,8 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
   );
   const catalog = getProviderCatalogItem(providerId);
   const defaultProviderId = availableProviders[0]?.value ?? '';
+  // 结果按供应商 ID 记录：切换后旧供应商的状态自动失效
+  const hasSecret = secretStatus !== null && secretStatus.id === editingId && secretStatus.has;
 
   useEffect(() => {
     const entry = editingId ? settings.items.find((item) => item.id === editingId) : undefined;
@@ -68,13 +70,17 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
       models: entry?.models ?? [],
     });
 
-    if (entry?.id) {
-      void hasProviderSecret(entry.id)
-        .then(setHasSecret)
-        .catch(() => setHasSecret(false));
-    } else {
-      setHasSecret(false);
-    }
+    if (!entry?.id) return;
+    const entryId = entry.id;
+    let cancelled = false;
+    void hasProviderSecret(entryId)
+      .catch(() => false)
+      .then((has) => {
+        if (!cancelled) setSecretStatus({ id: entryId, has });
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [editingId, settings.items, defaultProviderId, form]);
 
   const fetchModels = async () => {
@@ -133,10 +139,17 @@ export function useProviderEditPane({ editingId, onClose }: UseProviderEditPaneP
         await setProviderSecret(id, key);
       }
 
+      const storedModels = (form.getFieldValue('models') ?? []) as Partial<ProviderModel>[];
       const entry: ProviderEntry = {
         id,
+        // 推理关闭时档位字段未挂载，提交值不含 reasoningLevels，从表单存储取回
         models: values.models
-          .map((item) => normalizeProviderModel(item))
+          .map((item, index) =>
+            normalizeProviderModel({
+              ...item,
+              reasoningLevels: item.reasoningLevels ?? storedModels[index]?.reasoningLevels,
+            }),
+          )
           .filter((item): item is ProviderModel => item !== null),
       };
       await upsertEntry(entry);

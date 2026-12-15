@@ -134,7 +134,7 @@ function isReasoningLevelMapping(value: unknown): value is ReasoningLevelMapping
 
 /**
  * 将表单/磁盘上的模型补全为完整结构。
- * 推理关闭时 Form 不挂载档位字段，提交会丢掉 reasoningLevels；读盘时同样补 []。
+ * 缺 reasoningLevels 时补 []。
  */
 export function normalizeProviderModel(value: unknown): ProviderModel | null {
   if (!value || typeof value !== 'object') return null;

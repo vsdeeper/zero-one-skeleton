@@ -1,8 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getProvidersSettings } from '@/components/model-providers';
+import { getProvidersSettings, mapEffortLevelsToReasoning } from '@/components/model-providers';
 import type { ProviderModel } from '@/types/provider';
 
 const api = vi.hoisted(() => ({
@@ -104,7 +104,11 @@ describe('ProviderEditPane', () => {
     expect(entry.models[1]).toMatchObject({
       displayName: 'deepseek-reasoner',
       inputTypes: ['text'],
+      reasoningEnabled: false,
     });
+    const expectedLevels = mapEffortLevelsToReasoning(['high'], 'deepseek');
+    expect(expectedLevels.length).toBeGreaterThan(0);
+    expect(entry.models[1].reasoningLevels).toEqual(expectedLevels);
   });
 
   it('获取模型失败时提示后端错误', async () => {
@@ -132,6 +136,48 @@ describe('ProviderEditPane', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(api.setProviderSecret).not.toHaveBeenCalled();
     expect(getProvidersSettings().items).toEqual([{ id: 'deepseek', models: [savedModel] }]);
+  });
+
+  it('切换离开后迟到的密钥查询结果不生效', async () => {
+    let resolveSecret: (has: boolean) => void = () => {};
+    api.hasProviderSecret.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        resolveSecret = resolve;
+      }),
+    );
+    await setProvidersSettings({ items: [{ id: 'deepseek', models: [savedModel] }] });
+    const { rerender } = render(
+      <App>
+        <ProviderEditPane editingId="deepseek" onClose={vi.fn()} />
+      </App>,
+    );
+    await screen.findByRole('button', { name: 'Chat' });
+
+    rerender(
+      <App>
+        <ProviderEditPane editingId={null} onClose={vi.fn()} />
+      </App>,
+    );
+    await act(async () => resolveSecret(true));
+
+    expect(screen.getByPlaceholderText('请输入')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('已保存，留空则不修改')).not.toBeInTheDocument();
+  });
+
+  it('编辑模式推理关闭时保存仍保留已存档位', async () => {
+    const user = userEvent.setup();
+    const modelWithLevels: ProviderModel = {
+      ...savedModel,
+      reasoningLevels: [{ tier: 'high', apiValue: 'high' }],
+    };
+    await setProvidersSettings({ items: [{ id: 'deepseek', models: [modelWithLevels] }] });
+    const { onClose } = renderPane('deepseek');
+
+    await screen.findByRole('button', { name: 'Chat' });
+    await user.click(saveButton());
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(getProvidersSettings().items).toEqual([{ id: 'deepseek', models: [modelWithLevels] }]);
   });
 
   it('编辑模式删除供应商时同时删除密钥', async () => {
