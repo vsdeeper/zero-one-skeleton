@@ -9,10 +9,3 @@ pub fn build_http_client() -> Result<Client, reqwest::Error> {
         .user_agent("zero-one-skeleton/0.1")
         .build()
 }
-
-/// 示例：发起 GET 并返回响应文本
-pub async fn fetch_text(client: &Client, url: &str) -> Result<String, reqwest::Error> {
-    let response = client.get(url).send().await?;
-    let text = response.text().await?;
-    Ok(text)
-}

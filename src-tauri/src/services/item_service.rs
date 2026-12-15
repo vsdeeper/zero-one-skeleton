@@ -66,6 +66,13 @@ impl<'a> ItemService<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db::paths::DbTarget;
+
+    async fn connected_db() -> DbManager {
+        let db = DbManager::new(DbTarget::Memory);
+        db.connect().await.unwrap();
+        db
+    }
 
     fn dto(name: &str, note: &str) -> NewItemDto {
         NewItemDto {
@@ -92,5 +99,68 @@ mod tests {
         let long = "a".repeat(NAME_MAX + 1);
         let err = ItemService::validate(dto(&long, "")).unwrap_err();
         assert!(matches!(err, AppError::InvalidArgument(_)));
+    }
+
+    #[test]
+    fn rejects_overlong_note() {
+        let long = "a".repeat(NOTE_MAX + 1);
+        let err = ItemService::validate(dto("名称", &long)).unwrap_err();
+        assert!(matches!(err, AppError::InvalidArgument(_)));
+    }
+
+    #[tokio::test]
+    async fn create_list_delete_roundtrip() {
+        let db = connected_db().await;
+        let service = ItemService::new(&db);
+
+        let created = service.create_item(dto("  名称 ", " 备注 ")).await.unwrap();
+        assert_eq!(created.name, "名称");
+        assert_eq!(created.note, "备注");
+        assert!(Uuid::parse_str(&created.id).is_ok());
+
+        let listed = service.list_items().await.unwrap();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, created.id);
+
+        assert_eq!(service.delete_item(&created.id).await.unwrap(), 1);
+        assert!(service.list_items().await.unwrap().is_empty());
+        assert_eq!(service.delete_item(&created.id).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn list_puts_newest_first_within_same_second() {
+        let db = connected_db().await;
+        let service = ItemService::new(&db);
+
+        service.create_item(dto("先", "")).await.unwrap();
+        service.create_item(dto("后", "")).await.unwrap();
+
+        let names: Vec<String> = service
+            .list_items()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
+        assert_eq!(names, ["后", "先"]);
+    }
+
+    #[tokio::test]
+    async fn invalid_input_never_touches_db() {
+        let db = connected_db().await;
+        let service = ItemService::new(&db);
+
+        let err = service.create_item(dto("  ", "")).await.unwrap_err();
+        assert!(matches!(err, AppError::InvalidArgument(_)));
+        let err = service.delete_item("not-a-uuid").await.unwrap_err();
+        assert!(matches!(err, AppError::InvalidArgument(_)));
+        assert!(service.list_items().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn unconnected_db_reports_unavailable() {
+        let db = DbManager::new(DbTarget::Memory);
+        let err = ItemService::new(&db).list_items().await.unwrap_err();
+        assert!(matches!(err, AppError::DbUnavailable));
     }
 }

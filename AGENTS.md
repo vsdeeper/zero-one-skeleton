@@ -10,7 +10,7 @@ zero-one-skeleton：Tauri v2 桌面应用骨架，Rust 负责后端能力（IPC�
 
 - **桌面框架**：Tauri v2
 - **前端**：React 19 + TypeScript + Vite 8 + Ant Design 6 + TanStack Query 5
-- **后端**：Rust 2021，sqlx（运行时查询）、reqwest（rustls）、tauri-plugin-store、ts-rs
+- **后端**：Rust 2021（工具链版本固定在 `src-tauri/rust-toolchain.toml`，本地与 CI 共用，需 rustup），sqlx（运行时查询）、reqwest（rustls）、tauri-plugin-store、ts-rs
 - **数据库**：嵌入式 SQLite（WAL），默认在应用数据根下的 `data/` 可同步工作区，无外部服务
 - **工程质量**：Oxlint + Prettier + husky + lint-staged + commitlint，GitHub Actions CI
 
@@ -25,6 +25,10 @@ zero-one-skeleton：Tauri v2 桌面应用骨架，Rust 负责后端能力（IPC�
 - **用户主动触发**的能力在不支持平台被调用时，须返回可读错误并由前端 `message` 提示，禁止静默失败。
 - **自动降级**的外观能力（如标题栏配色）可不弹错误，但仍须在相关设置处说明，并写入 `docs/应用平台差异说明.md`。
 - Rust / Tauri 依赖须按实际平台需要声明：仅桌面（或仅某 OS）需要的 crate，用 Cargo `target.'cfg(...)'.dependencies` 限定，避免编进不需要的平台、增大移动端等包体；注册侧仍配合 `#[cfg(desktop)]` / OS cfg。
+- **依赖下载卡住**：仓库不提交国内镜像（避免 CI 国外 runner 被迫走国内源）。本机 `cargo` / `rustup` / `pnpm` 拉包或装工具链若长时间无进度、`.partial` 为 0 字节或反复超时，应立刻中止，在**当前 shell 临时**换镜像重试，不要干等；成功后不必把镜像写进项目。常用临时手段：
+  - rustup：`$env:RUSTUP_DIST_SERVER="https://rsproxy.cn"; $env:RUSTUP_UPDATE_ROOT="https://rsproxy.cn/rustup"`（备选 USTC：`https://mirrors.ustc.edu.cn/rust-static` 与同前缀 `/rustup`）
+  - Cargo crates：本机可用 `crm`（`crm use rsproxy` / `crm best sparse-download`），或仅当前进程设镜像相关环境 / 用户级 `~/.cargo/config.toml`；勿改仓库内 `src-tauri/.cargo/config.toml` 的 registry
+  - pnpm/npm：当前会话 `npm config set registry https://registry.npmmirror.com`（或本机已装的 `nrm use taobao`）；勿新增项目根 `.npmrc` 的 registry
 
 ## 目录结构
 
@@ -135,6 +139,7 @@ cargo check
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
 cargo test               # 同时生成 ts-rs 绑定到 src/lib/api/bindings、常量到 src/constants/generated
+cargo cov                # 覆盖率，与 CI 同参数（需 rustup 的 llvm-tools-preview 与 cargo-llvm-cov；别名在 .cargo/config.toml，排除 shell / commands / 入口文件后行覆盖率门槛 85）
 ```
 
 ## 本机设置

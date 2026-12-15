@@ -53,3 +53,29 @@ pub(crate) fn get_provider_secret(provider_id: &str) -> AppResult<String> {
         Err(err) => Err(AppError::Secret(format!("读取 API 密钥失败: {err}"))),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // 校验在访问凭据库之前返回，这些用例不会读写系统凭据
+    fn assert_invalid(result: AppResult<impl std::fmt::Debug>) {
+        assert!(
+            matches!(result, Err(AppError::InvalidArgument(_))),
+            "{result:?}"
+        );
+    }
+
+    #[test]
+    fn rejects_blank_secret() {
+        assert_invalid(set_provider_secret("deepseek", "   "));
+    }
+
+    #[test]
+    fn rejects_blank_provider_id() {
+        assert_invalid(set_provider_secret("  ", "sk-test"));
+        assert_invalid(has_provider_secret(""));
+        assert_invalid(delete_provider_secret(" "));
+        assert_invalid(get_provider_secret("\t"));
+    }
+}

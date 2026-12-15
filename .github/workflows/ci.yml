@@ -37,10 +37,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - name: 安装 Rust 工具链
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy, llvm-tools-preview
+      - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
+        working-directory: src-tauri
+        run: rustup toolchain install
       - name: 安装 cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
       - name: Cargo fmt
@@ -49,10 +48,10 @@ jobs:
       - name: Cargo clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
-      # 插桩运行全部测试并输出覆盖率摘要，同时完成 ts-rs 绑定与常量的生成
+      # 插桩运行全部测试并检查覆盖率门槛，同时完成 ts-rs 绑定与常量的生成；参数见 src-tauri/.cargo/config.toml
       - name: Cargo test + 覆盖率（SQLite 内存库，零外部依赖）
         working-directory: src-tauri
-        run: cargo llvm-cov --all --summary-only
+        run: cargo cov
       - name: 校验共享类型与生成常量无漂移
         run: git diff --exit-code -- src/lib/api/bindings src/constants/generated
 
@@ -64,8 +63,9 @@ jobs:
       - name: 允许 Git 超长路径
         run: git config --global core.longpaths true
       - uses: actions/checkout@v4
-      - name: 安装 Rust 工具链
-        uses: dtolnay/rust-toolchain@stable
+      - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
+        working-directory: src-tauri
+        run: rustup toolchain install
       # 文件占用、reparse point、控制台窗口这些行为只在 Windows 才暴露
       - name: Cargo test
         working-directory: src-tauri
@@ -76,8 +76,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: 安装 Rust 工具链
-        uses: dtolnay/rust-toolchain@stable
+      - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
+        working-directory: src-tauri
+        run: rustup toolchain install
       # 托盘、自启、Keychain 等 macOS 专属依赖与 cfg 分支只有在这里才会被编译
       - name: Cargo test
         working-directory: src-tauri
