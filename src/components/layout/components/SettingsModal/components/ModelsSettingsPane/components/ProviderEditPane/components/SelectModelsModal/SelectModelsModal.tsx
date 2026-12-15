@@ -31,6 +31,16 @@ export default function SelectModelsModal({
   const [selected, setSelected] = useState<string[]>(() =>
     resolveInitialSelected(initialSelectedIds, allIds),
   );
+  const [prevOpen, setPrevOpen] = useState(open);
+
+  // 打开当次渲染就重算勾选；afterOpenChange 要等动画结束，期间会先闪出旧勾选
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setKeyword('');
+      setSelected(resolveInitialSelected(initialSelectedIds, allIds));
+    }
+  }
 
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -71,11 +81,6 @@ export default function SelectModelsModal({
         </Flex>
       }
       destroyOnHidden
-      afterOpenChange={(isOpen) => {
-        if (!isOpen) return;
-        setKeyword('');
-        setSelected(resolveInitialSelected(initialSelectedIds, allIds));
-      }}
     >
       <Flex vertical gap={12} className={styles.body}>
         <Typography.Paragraph type="secondary" className={styles.hint}>

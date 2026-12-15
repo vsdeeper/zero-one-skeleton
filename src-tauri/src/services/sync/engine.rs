@@ -510,6 +510,34 @@ mod tests {
         cleanup(manager, base, remote).await;
     }
 
+    /// 同时触发推送与拉取：经闸门串行后两者都成功，库仍可用
+    #[tokio::test]
+    async fn concurrent_push_and_pull_through_gate_both_succeed() {
+        let base = temp_dir("gate");
+        let remote = temp_dir("gate-remote");
+        let paths = build_paths(&base, &remote);
+        let manager = connected(&paths).await;
+        push(&manager, &paths).await.unwrap();
+
+        let gate = crate::services::sync::SyncGate::new();
+        let (pushed, pulled) = tokio::join!(
+            gate.run(push(&manager, &paths)),
+            gate.run(pull(&manager, &paths)),
+        );
+
+        pushed.unwrap();
+        pulled.unwrap();
+        assert!(!gate.is_busy());
+        assert!(manager.is_connected().await);
+        let pool = manager.get_pool().await.unwrap();
+        sqlx::query("SELECT COUNT(*) FROM items")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+
+        cleanup(manager, base, remote).await;
+    }
+
     #[tokio::test]
     async fn pull_rejects_snapshot_from_newer_schema() {
         let base = temp_dir("schema");

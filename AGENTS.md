@@ -44,7 +44,7 @@ src/                      前端源码
   …/hooks/               就近 colocation：组件或 feature 的 React 状态与行为编排（见下「hooks/」）
 src-tauri/src/            Rust 后端源码
   commands/               Tauri 命令，仅做参数接收与转发
-  services/               领域服务：业务编排与校验；sync/ 为同步编排（push/pull/镜像/快照）
+  services/               领域服务：业务编排与校验；sync/ 为同步编排（push/pull/镜像/快照/串行闸门）
   db/                     连接管理、连接池、迁移、库文件只读检查、实体与仓储
   dto/                    跨 IPC 边界 DTO，与 DB 实体解耦（item / sync / health / startup / tools / hotkeys）
   shell/                  桌面壳层：与 OS / Tauri 插件接线（非领域服务）
@@ -123,7 +123,7 @@ pnpm typecheck           # TS 类型检查
 pnpm lint                # Oxlint
 pnpm format:check        # Prettier 检查
 pnpm test                # 前端测试
-pnpm test:coverage       # 覆盖率（门槛：语句/行 60、分支 50、函数 60）
+pnpm test:coverage       # 覆盖率（全局门槛：语句/函数/行 80、分支 70；components / features / lib / utils 另有目录门槛，见 vitest.config.ts）
 pnpm rules:render        # 从 agent-rules 生成本机 .cursor/.claude 规则
 pnpm rules:check         # 校验本机生成产物与源一致
 

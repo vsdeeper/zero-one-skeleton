@@ -85,10 +85,17 @@ pub async fn list_provider_models(
         return Err(AppError::Config(format!("列模型失败 ({status}): {body}")));
     }
 
-    let parsed: UpstreamModelsResponse = serde_json::from_str(&body)
+    Ok(ListProviderModelsResultDto {
+        models: parse_models(&body)?,
+    })
+}
+
+/// 解析上游 `/models` 响应体，映射为跨 IPC 的模型 DTO
+fn parse_models(body: &str) -> AppResult<Vec<ListedProviderModelDto>> {
+    let parsed: UpstreamModelsResponse = serde_json::from_str(body)
         .map_err(|err| AppError::Config(format!("解析模型列表失败: {err}")))?;
 
-    let models = parsed
+    Ok(parsed
         .data
         .into_iter()
         .map(|item| ListedProviderModelDto {
@@ -100,7 +107,118 @@ pub async fn list_provider_models(
             effort_supported_levels: item.effort.as_ref().map(|e| e.supported_levels.clone()),
             effort_default_level: item.effort.and_then(|e| e.default_level),
         })
-        .collect();
+        .collect())
+}
 
-    Ok(ListProviderModelsResultDto { models })
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wiremock::matchers::{header, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    #[test]
+    fn base_url_override_is_trimmed() {
+        let url = resolve_base_url("deepseek", Some("  https://proxy.example.com/v1/  ")).unwrap();
+        assert_eq!(url, "https://proxy.example.com/v1");
+    }
+
+    #[test]
+    fn blank_base_url_falls_back_to_default() {
+        let url = resolve_base_url("deepseek", Some("   ")).unwrap();
+        assert_eq!(url, DEEPSEEK_DEFAULT_BASE_URL);
+    }
+
+    #[test]
+    fn parses_full_and_minimal_models() {
+        let body = r#"{"data":[
+            {"id":"deepseek-chat","name":"Chat","context_window":65536,"max_output_tokens":8192,
+             "input_modalities":["text"],"effort":{"supported_levels":["low","high"],"default_level":"high"},
+             "object":"model"},
+            {"id":"deepseek-reasoner"}
+        ]}"#;
+        let models = parse_models(body).unwrap();
+
+        assert_eq!(models.len(), 2);
+        let full = &models[0];
+        assert_eq!(full.id, "deepseek-chat");
+        assert_eq!(full.name.as_deref(), Some("Chat"));
+        assert_eq!(full.context_window, Some(65536));
+        assert_eq!(full.max_output_tokens, Some(8192));
+        assert_eq!(full.input_modalities, Some(vec!["text".to_string()]));
+        assert_eq!(
+            full.effort_supported_levels,
+            Some(vec!["low".to_string(), "high".to_string()])
+        );
+        assert_eq!(full.effort_default_level.as_deref(), Some("high"));
+
+        let minimal = &models[1];
+        assert_eq!(minimal.id, "deepseek-reasoner");
+        assert!(minimal.name.is_none());
+        assert!(minimal.effort_supported_levels.is_none());
+        assert!(minimal.effort_default_level.is_none());
+    }
+
+    #[test]
+    fn rejects_malformed_body() {
+        let err = parse_models(r#"{"models":[]}"#).unwrap_err();
+        assert!(matches!(err, AppError::Config(ref msg) if msg.contains("解析模型列表失败")));
+    }
+
+    #[tokio::test]
+    async fn rejects_blank_and_unsupported_provider() {
+        let http = Client::new();
+        let blank = list_provider_models(&http, "  ", None, Some("sk-test")).await;
+        assert!(matches!(blank, Err(AppError::InvalidArgument(_))));
+
+        let unsupported = list_provider_models(&http, "openai", None, Some("sk-test")).await;
+        assert!(
+            matches!(unsupported, Err(AppError::InvalidArgument(ref msg)) if msg.contains("openai"))
+        );
+    }
+
+    #[tokio::test]
+    async fn requests_models_with_temporary_key() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/models"))
+            .and(header("authorization", "Bearer sk-temp"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(r#"{"data":[{"id":"deepseek-chat"}]}"#),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let base = format!("{}/", server.uri());
+        let result =
+            list_provider_models(&Client::new(), " deepseek ", Some(&base), Some(" sk-temp "))
+                .await
+                .unwrap();
+
+        assert_eq!(result.models.len(), 1);
+        assert_eq!(result.models[0].id, "deepseek-chat");
+    }
+
+    #[tokio::test]
+    async fn surfaces_upstream_error_status() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/models"))
+            .respond_with(ResponseTemplate::new(401).set_body_string("invalid api key"))
+            .mount(&server)
+            .await;
+
+        let err = list_provider_models(
+            &Client::new(),
+            "deepseek",
+            Some(&server.uri()),
+            Some("sk-bad"),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(
+            matches!(err, AppError::Config(ref msg) if msg.contains("401") && msg.contains("invalid api key"))
+        );
+    }
 }

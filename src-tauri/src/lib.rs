@@ -150,7 +150,7 @@ fn hold_exit_during_sync(app: &AppHandle, code: Option<i32>, api: &ExitRequestAp
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    if state.sync_guard.try_lock().is_ok() {
+    if !state.sync_guard.is_busy() {
         return;
     }
     api.prevent_exit();
@@ -158,7 +158,7 @@ fn hold_exit_during_sync(app: &AppHandle, code: Option<i32>, api: &ExitRequestAp
     tauri::async_runtime::spawn(async move {
         let state = handle.state::<AppState>();
         // 必须先释放闸门再 exit，否则再次触发的 ExitRequested 会继续拦截
-        drop(state.sync_guard.lock().await);
+        state.sync_guard.wait_idle().await;
         handle.exit(code.unwrap_or(0));
     });
 }

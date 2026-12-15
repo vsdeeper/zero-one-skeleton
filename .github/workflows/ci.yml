@@ -25,7 +25,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # 覆盖率任务已跑全部单测，不再单独 pnpm test
       - run: pnpm test:coverage
 
   rust:
@@ -40,16 +40,19 @@ jobs:
       - name: 安装 Rust 工具链
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
+      - name: 安装 cargo-llvm-cov
+        uses: taiki-e/install-action@cargo-llvm-cov
       - name: Cargo fmt
         working-directory: src-tauri
         run: cargo fmt --all -- --check
       - name: Cargo clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
-      - name: Cargo test（SQLite 内存库，零外部依赖）
+      # 插桩运行全部测试并输出覆盖率摘要，同时完成 ts-rs 绑定与常量的生成
+      - name: Cargo test + 覆盖率（SQLite 内存库，零外部依赖）
         working-directory: src-tauri
-        run: cargo test --all
+        run: cargo llvm-cov --all --summary-only
       - name: 校验共享类型与生成常量无漂移
         run: git diff --exit-code -- src/lib/api/bindings src/constants/generated
 
@@ -64,6 +67,18 @@ jobs:
       - name: 安装 Rust 工具链
         uses: dtolnay/rust-toolchain@stable
       # 文件占用、reparse point、控制台窗口这些行为只在 Windows 才暴露
+      - name: Cargo test
+        working-directory: src-tauri
+        run: cargo test --all
+
+  rust-macos:
+    name: Rust 测试（macOS）
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 安装 Rust 工具链
+        uses: dtolnay/rust-toolchain@stable
+      # 托盘、自启、Keychain 等 macOS 专属依赖与 cfg 分支只有在这里才会被编译
       - name: Cargo test
         working-directory: src-tauri
         run: cargo test --all

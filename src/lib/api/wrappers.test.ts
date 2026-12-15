@@ -10,6 +10,12 @@ import { dbStatus } from './health';
 import { createItem, deleteItem, listItems } from './items';
 import { getSyncData, getSyncPreview, pullSync, pushSync, setSyncConfig } from './sync';
 import { applyColorPickerPrefs, startColorPick } from './color-picker';
+import {
+  deleteProviderSecret,
+  hasProviderSecret,
+  listProviderModels,
+  setProviderSecret,
+} from './providers';
 import { applyStartupPrefs } from './startup';
 import { setTitleBarColor } from './window';
 
@@ -71,6 +77,67 @@ describe('类型化 api 封装', () => {
 
     await startColorPick();
     expect(invokeMock).toHaveBeenLastCalledWith('start_color_pick', undefined);
+  });
+
+  it('providers 密钥调用对应命令与参数', async () => {
+    invokeMock.mockResolvedValue(undefined);
+    await setProviderSecret('deepseek', 'sk-x');
+    expect(invokeMock).toHaveBeenLastCalledWith('set_provider_secret', {
+      providerId: 'deepseek',
+      secret: 'sk-x',
+    });
+
+    invokeMock.mockResolvedValue(true);
+    await expect(hasProviderSecret('deepseek')).resolves.toBe(true);
+    expect(invokeMock).toHaveBeenLastCalledWith('has_provider_secret', { providerId: 'deepseek' });
+
+    invokeMock.mockResolvedValue(undefined);
+    await deleteProviderSecret('deepseek');
+    expect(invokeMock).toHaveBeenLastCalledWith('delete_provider_secret', {
+      providerId: 'deepseek',
+    });
+  });
+
+  it('providers 列模型把缺省字段归一为 null', async () => {
+    const request = { providerId: 'deepseek', baseUrl: null, apiKey: 'sk-temp' };
+    invokeMock.mockResolvedValue({
+      models: [
+        {
+          id: 'deepseek-chat',
+          name: 'Chat',
+          contextWindow: 65536,
+          maxOutputTokens: 8192,
+          inputModalities: ['text'],
+          effortSupportedLevels: ['high'],
+          effortDefaultLevel: 'high',
+        },
+        { id: 'deepseek-reasoner' },
+      ],
+    });
+
+    const models = await listProviderModels(request);
+
+    expect(invokeMock).toHaveBeenLastCalledWith('list_provider_models', { request });
+    expect(models).toEqual([
+      {
+        id: 'deepseek-chat',
+        name: 'Chat',
+        contextWindow: 65536,
+        maxOutputTokens: 8192,
+        inputModalities: ['text'],
+        effortSupportedLevels: ['high'],
+        effortDefaultLevel: 'high',
+      },
+      {
+        id: 'deepseek-reasoner',
+        name: undefined,
+        contextWindow: null,
+        maxOutputTokens: null,
+        inputModalities: null,
+        effortSupportedLevels: null,
+        effortDefaultLevel: null,
+      },
+    ]);
   });
 
   it('window 下发标题栏配色，失败时静默', async () => {

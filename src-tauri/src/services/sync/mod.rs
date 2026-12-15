@@ -1,11 +1,13 @@
 mod config;
 mod data;
 mod engine;
+mod gate;
 mod mirror;
 mod preview;
 mod snapshot;
 
 pub use engine::{pull, push};
+pub use gate::SyncGate;
 
 use crate::db::paths::ResolvedPaths;
 use crate::dto::sync::{SyncDataDto, SyncPreviewDto};

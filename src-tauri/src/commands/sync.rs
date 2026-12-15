@@ -23,16 +23,19 @@ pub async fn set_sync_config(
 /// 推送本机数据到云盘
 #[tauri::command]
 pub async fn sync_push(state: State<'_, AppState>) -> AppResult<SyncDataDto> {
-    // 串行化同步操作，避免关池与替换库被并发触发
-    let _guard = state.sync_guard.lock().await;
-    sync::push(&state.db, &state.resolved).await
+    state
+        .sync_guard
+        .run(sync::push(&state.db, &state.resolved))
+        .await
 }
 
 /// 从云盘拉取最新快照覆盖本机
 #[tauri::command]
 pub async fn sync_pull(state: State<'_, AppState>) -> AppResult<SyncDataDto> {
-    let _guard = state.sync_guard.lock().await;
-    sync::pull(&state.db, &state.resolved).await
+    state
+        .sync_guard
+        .run(sync::pull(&state.db, &state.resolved))
+        .await
 }
 
 /// 读取同步预览（云盘快照实况 + 本次操作影响），只读不写
