@@ -14,10 +14,10 @@ jobs:
     name: 前端检查与单测
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
       - name: 安装 Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: pnpm
@@ -32,7 +32,7 @@ jobs:
     name: Rust 格式检查与测试
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 安装 Tauri Linux 依赖
         run: |
           sudo apt-get update
@@ -62,7 +62,7 @@ jobs:
       # runner 工作区前缀较长，嵌套组件路径会超过 Windows 默认 MAX_PATH
       - name: 允许 Git 超长路径
         run: git config --global core.longpaths true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
         working-directory: src-tauri
         run: rustup toolchain install
@@ -75,7 +75,7 @@ jobs:
     name: Rust 测试（macOS）
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
         working-directory: src-tauri
         run: rustup toolchain install
