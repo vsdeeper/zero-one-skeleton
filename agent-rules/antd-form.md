@@ -138,7 +138,7 @@ const [form] = Form.useForm<FormValues>();
 <Form.Item
   className={styles.switchField}
   layout="horizontal"
-  labelAlign="left"
+  labelAlign="start"
   label="推理等级"
   name="reasoningEnabled"
   valuePropName="checked"

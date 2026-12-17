@@ -171,7 +171,7 @@ export default function SortableModelRow({
             <Form.Item
               className={styles.switchField}
               layout="horizontal"
-              labelAlign="left"
+              labelAlign="start"
               label="推理等级"
               name={[field.name, 'reasoningEnabled']}
               valuePropName="checked"

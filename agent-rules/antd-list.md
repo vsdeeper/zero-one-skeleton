@@ -29,8 +29,4 @@ antd 6.6 起 `List` 已废弃、下一大版本移除，列表统一用 `Listy`�
 />
 ```
 
-不要用已废弃的 `List`，也不要写 `List.Item`：
-
-```tsx
-<List dataSource={snapshots} renderItem={(name) => <List.Item>{name}</List.Item>} />
-```
+`List` / `List.Item` 已废弃，见 `antd-deprecations.md`。
