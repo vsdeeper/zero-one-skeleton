@@ -13,6 +13,7 @@ jobs:
   frontend-static:
     name: 前端静态检查（Linux）
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v6
@@ -29,6 +30,7 @@ jobs:
   frontend-test:
     name: 前端单测与覆盖率（Linux）
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v6
@@ -44,6 +46,7 @@ jobs:
   frontend-windows:
     name: 前端单测（Windows）
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       # runner 工作区前缀较长，嵌套组件路径会超过 Windows 默认 MAX_PATH
       - name: 允许 Git 超长路径
@@ -62,6 +65,7 @@ jobs:
   rust-fmt:
     name: Rust 格式检查（Linux）
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       # 只读源码，不编译，无需 Tauri 系统依赖
@@ -75,6 +79,7 @@ jobs:
   rust-clippy:
     name: Rust Clippy（Linux）
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: 安装 Tauri Linux 依赖
@@ -91,6 +96,7 @@ jobs:
   rust-test:
     name: Rust 测试与覆盖率（Linux）
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - name: 安装 Tauri Linux 依赖
@@ -112,6 +118,7 @@ jobs:
   rust-windows:
     name: Rust 测试（Windows）
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       # runner 工作区前缀较长，嵌套组件路径会超过 Windows 默认 MAX_PATH
       - name: 允许 Git 超长路径
@@ -128,6 +135,7 @@ jobs:
   rust-macos:
     name: Rust 测试（macOS）
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
@@ -141,6 +149,7 @@ jobs:
   audit:
     name: 依赖安全审计（观察期，不阻断）
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # 先观察误报率；稳定后去掉 continue-on-error 转为强制
     continue-on-error: true
     steps:
