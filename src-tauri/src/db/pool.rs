@@ -17,6 +17,7 @@ pub fn file_options(db_path: &std::path::Path) -> SqliteConnectOptions {
 }
 
 /// 内存库连接选项：仅用于测试
+#[cfg(test)]
 pub fn memory_options() -> SqliteConnectOptions {
     SqliteConnectOptions::new()
         .in_memory(true)
@@ -28,6 +29,7 @@ pub fn memory_options() -> SqliteConnectOptions {
 pub fn options_for(target: &DbTarget) -> SqliteConnectOptions {
     match target {
         DbTarget::File(path) => file_options(path),
+        #[cfg(test)]
         DbTarget::Memory => memory_options(),
     }
 }
@@ -38,16 +40,17 @@ pub async fn build_pool(
     target: &DbTarget,
     options: SqliteConnectOptions,
 ) -> Result<SqlitePool, sqlx::Error> {
-    if let DbTarget::File(path) = target {
-        if let Some(parent) = path.parent() {
-            tokio::fs::create_dir_all(parent).await?;
-        }
+    if let Some(parent) = target.file_path().and_then(|path| path.parent()) {
+        tokio::fs::create_dir_all(parent).await?;
     }
+    #[cfg(test)]
     let max_connections = if matches!(target, DbTarget::Memory) {
         1
     } else {
         4
     };
+    #[cfg(not(test))]
+    let max_connections = 4;
     SqlitePoolOptions::new()
         .max_connections(max_connections)
         .acquire_timeout(Duration::from_secs(8))

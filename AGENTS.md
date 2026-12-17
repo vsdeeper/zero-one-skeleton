@@ -132,7 +132,6 @@ pnpm rules:render        # 从 agent-rules 生成本机 .cursor/.claude 规则
 pnpm rules:check         # 校验本机生成产物与源一致
 
 # 数据库：嵌入式 SQLite，无需启动服务
-# 覆盖库位置：DATABASE_URL=<文件路径|sqlite::memory:>
 
 # Rust（在 src-tauri 下）
 cargo check

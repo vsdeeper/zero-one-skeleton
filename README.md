@@ -94,8 +94,6 @@ pnpm test:coverage       # 覆盖率（门槛：语句/行 60、分支 50、函�
 
 # 数据库：嵌入式 SQLite，无需启动服务
 # 主库默认在应用数据根下的 data/app.db；sync.json 在应用数据根（与 settings.json 同级）
-# 覆盖库位置：DATABASE_URL=<文件路径|sqlite::memory:>
-
 # Rust（在 src-tauri 下）
 cargo check
 cargo clippy --all-targets -- -D warnings
