@@ -2,16 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
-    branches: [master, main]
+    branches: [master]
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  frontend:
-    name: 前端检查与单测
+  frontend-static:
+    name: 前端静态检查（Linux）
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -25,6 +25,19 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+
+  frontend-test:
+    name: 前端单测与覆盖率（Linux）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - name: 安装 Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # 覆盖率任务已跑全部单测，不再单独 pnpm test
       - run: pnpm test:coverage
 
@@ -46,33 +59,37 @@ jobs:
       # 路径分隔符、快捷键等平台差异只在 Windows 才暴露；lint / 类型 / 覆盖率已在 Linux 跑过，这里只跑单测
       - run: pnpm test
 
-  audit:
-    name: 依赖安全审计（观察期，不阻断）
+  rust-fmt:
+    name: Rust 格式检查（Linux）
     runs-on: ubuntu-latest
-    # 先观察误报率；稳定后去掉 continue-on-error 转为强制
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - name: 安装 Node
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # 步骤级也放行，前端审计失败时 Rust 审计仍会执行
-      - name: 前端生产依赖审计
-        continue-on-error: true
-        run: pnpm audit --prod
-      - name: 安装 cargo-audit
-        uses: taiki-e/install-action@cargo-audit
-      - name: Rust 依赖审计
-        continue-on-error: true
+      # 只读源码，不编译，无需 Tauri 系统依赖
+      - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
         working-directory: src-tauri
-        run: cargo audit
+        run: rustup toolchain install
+      - name: Cargo fmt
+        working-directory: src-tauri
+        run: cargo fmt --all -- --check
 
-  rust:
-    name: Rust 格式检查与测试
+  rust-clippy:
+    name: Rust Clippy（Linux）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: 安装 Tauri Linux 依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: 安装 Rust 工具链（版本与组件见 rust-toolchain.toml）
+        working-directory: src-tauri
+        run: rustup toolchain install
+      - name: Cargo clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+  rust-test:
+    name: Rust 测试与覆盖率（Linux）
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -85,12 +102,6 @@ jobs:
         run: rustup toolchain install
       - name: 安装 cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
-      - name: Cargo fmt
-        working-directory: src-tauri
-        run: cargo fmt --all -- --check
-      - name: Cargo clippy
-        working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
       # 插桩运行全部测试并检查覆盖率门槛，同时完成 ts-rs 绑定与常量的生成；参数见 src-tauri/.cargo/config.toml
       - name: Cargo test + 覆盖率（SQLite 内存库，零外部依赖）
         working-directory: src-tauri
@@ -126,3 +137,28 @@ jobs:
       - name: Cargo test
         working-directory: src-tauri
         run: cargo test --all
+
+  audit:
+    name: 依赖安全审计（观察期，不阻断）
+    runs-on: ubuntu-latest
+    # 先观察误报率；稳定后去掉 continue-on-error 转为强制
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - name: 安装 Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 步骤级也放行，前端审计失败时 Rust 审计仍会执行
+      - name: 前端生产依赖审计
+        continue-on-error: true
+        run: pnpm audit --prod
+      - name: 安装 cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+      - name: Rust 依赖审计
+        continue-on-error: true
+        working-directory: src-tauri
+        run: cargo audit
