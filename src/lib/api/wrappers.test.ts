@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
+const { invokeMock, setThemeMock } = vi.hoisted(() => ({
+  invokeMock: vi.fn(),
+  setThemeMock: vi.fn(),
+}));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: (...args: unknown[]) => invokeMock(...args),
+}));
+
+vi.mock('@tauri-apps/api/window', () => ({
+  getCurrentWindow: () => ({ setTheme: setThemeMock }),
 }));
 
 import { dbStatus } from './health';
@@ -17,7 +24,7 @@ import {
   setProviderSecret,
 } from './providers';
 import { applyStartupPrefs } from './startup';
-import { setTitleBarColor } from './window';
+import { setTitleBarColor, setWindowTheme } from './window';
 
 describe('类型化 api 封装', () => {
   beforeEach(() => {
@@ -148,5 +155,17 @@ describe('类型化 api 封装', () => {
 
     invokeMock.mockRejectedValue('not in tauri');
     await expect(setTitleBarColor(colors)).resolves.toBeUndefined();
+  });
+
+  it('window 同步系统明暗，null 交还系统跟随，失败时静默', async () => {
+    setThemeMock.mockReset();
+    setThemeMock.mockResolvedValue(undefined);
+    await setWindowTheme('dark');
+    expect(setThemeMock).toHaveBeenLastCalledWith('dark');
+    await setWindowTheme(null);
+    expect(setThemeMock).toHaveBeenLastCalledWith(null);
+
+    setThemeMock.mockRejectedValue(new Error('not in tauri'));
+    await expect(setWindowTheme('light')).resolves.toBeUndefined();
   });
 });

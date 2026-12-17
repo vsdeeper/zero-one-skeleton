@@ -26,7 +26,8 @@
   "lint-staged": {
     "*.{js,jsx,ts,tsx,mjs,cjs,mts}": [
       "oxlint --fix --no-error-on-unmatched-pattern",
-      "prettier --write"
+      "prettier --write",
+      "vitest related --run --passWithNoTests"
     ],
     "*.{json,md,css,scss,html,yml,yaml}": [
       "prettier --write"

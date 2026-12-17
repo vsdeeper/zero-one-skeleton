@@ -173,8 +173,14 @@ cargo cov                # 覆盖率，与 CI 同参数（需 rustup 的 llvm-to
 - 两个生成目录都已被 Prettier/Oxlint 忽略；CI 会校验两处无漂移，改 DTO 或被导出的 Rust 常量后必须重新生成并提交。
 - 窗口标题、托盘提示与前端品牌区的应用名只在 `app_info.rs` 定义；窗口标题在 `setup` 中设置，`tauri.conf.json` 不写 `title`。
 
+## 测试约定
+
+- 除非用户明确允许，测试（含手动验证）一律不得使用真实 API Key，也不得发起会产生费用的真实请求；出站 HTTP 用本地 mock（如 `wiremock`），不打真实接口。
+- 同理，测试不读写系统凭据库（`keyring`）里的真实条目；涉及凭据的分支只测凭据库访问之前的参数校验。
+
 ## 提交约定
 
 - 采用 Conventional Commits，描述用中文，格式 `<type>[scope]: <中文描述>`。
 - 只写一行标题：不加 body，不罗列改了哪些文件、为何改。
 - 提交前 husky 自动执行 lint-staged 与 commitlint，不要绕过钩子。
+- lint-staged 会对暂存的前端文件自动运行相关测试（`vitest related`）；Rust 测试由 CI 与手动 `cargo test` 执行，不进提交钩子。

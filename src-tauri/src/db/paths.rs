@@ -87,4 +87,27 @@ mod tests {
         assert_eq!(paths.sync_path, base.join(SYNC_FILE_NAME));
         let _ = fs::remove_dir_all(&base);
     }
+
+    #[test]
+    fn file_path_only_exists_for_file_target() {
+        let path = PathBuf::from("app.db");
+        assert_eq!(
+            DbTarget::File(path.clone()).file_path(),
+            Some(path.as_path())
+        );
+        assert_eq!(DbTarget::Memory.file_path(), None);
+    }
+
+    /// 应用数据根路径被同名文件占用时无法建 data/，应返回配置错误而不是 panic
+    #[test]
+    fn resolve_fails_when_base_is_a_file() {
+        let base = std::env::temp_dir().join(format!("paths-file-base-{}", std::process::id()));
+        fs::write(&base, b"not a dir").unwrap();
+
+        let err = resolve_paths(&base).unwrap_err();
+
+        assert!(matches!(err, AppError::Config(_)));
+        assert!(err.to_string().contains("创建可同步数据目录"));
+        let _ = fs::remove_file(&base);
+    }
 }

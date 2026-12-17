@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@tests/render';
 import { getProvidersSettings, mapEffortLevelsToReasoning } from '@/components/model-providers';
 import type { ProviderModel } from '@/types/provider';
 
@@ -32,11 +32,7 @@ const savedModel: ProviderModel = {
 
 function renderPane(editingId: string | null) {
   const onClose = vi.fn();
-  render(
-    <App>
-      <ProviderEditPane editingId={editingId} onClose={onClose} />
-    </App>,
-  );
+  renderWithProviders(<ProviderEditPane editingId={editingId} onClose={onClose} />);
   return { onClose };
 }
 
@@ -146,18 +142,12 @@ describe('ProviderEditPane', () => {
       }),
     );
     await setProvidersSettings({ items: [{ id: 'deepseek', models: [savedModel] }] });
-    const { rerender } = render(
-      <App>
-        <ProviderEditPane editingId="deepseek" onClose={vi.fn()} />
-      </App>,
+    const { rerender } = renderWithProviders(
+      <ProviderEditPane editingId="deepseek" onClose={vi.fn()} />,
     );
     await screen.findByRole('button', { name: 'Chat' });
 
-    rerender(
-      <App>
-        <ProviderEditPane editingId={null} onClose={vi.fn()} />
-      </App>,
-    );
+    rerender(<ProviderEditPane editingId={null} onClose={vi.fn()} />);
     await act(async () => resolveSecret(true));
 
     expect(screen.getByPlaceholderText('请输入')).toBeInTheDocument();

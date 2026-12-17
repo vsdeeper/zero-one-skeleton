@@ -41,3 +41,29 @@ where
         .await
         .map_err(|err| AppError::Sync(format!("同步任务异常中断: {err}")))?
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn blocking_passes_through_task_result() {
+        assert_eq!(blocking(|| Ok(7)).await.unwrap(), 7);
+
+        let err = blocking::<(), _>(|| Err(AppError::Sync("原始错误".into())))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("原始错误"));
+    }
+
+    /// 阻塞任务 panic 时转成同步错误，而不是让 async 侧 panic 或挂起
+    #[tokio::test]
+    async fn blocking_maps_panic_to_sync_error() {
+        let err = blocking::<(), _>(|| panic!("云盘读取崩溃"))
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, AppError::Sync(_)));
+        assert!(err.to_string().contains("同步任务异常中断"));
+    }
+}

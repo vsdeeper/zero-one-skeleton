@@ -94,6 +94,26 @@ describe('ModelListEditor', () => {
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
   });
 
+  it('再次点击标题折叠已展开的行', async () => {
+    const user = userEvent.setup();
+    renderEditor();
+
+    await user.click(screen.getByRole('button', { name: 'Chat' }));
+    expect(screen.getByRole('textbox', { name: '模型 ID' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Chat' }));
+
+    expect(screen.queryByRole('textbox', { name: '模型 ID' })).not.toBeInTheDocument();
+  });
+
+  it('展开信号为空或下标不存在时保持折叠', () => {
+    const { rerender } = renderEditor();
+
+    rerender({ nonce: 1, fieldIndexes: [] });
+    rerender({ nonce: 2, fieldIndexes: [5] });
+
+    expect(screen.queryByRole('textbox', { name: '模型 ID' })).not.toBeInTheDocument();
+  });
+
   it('校验失败信号展开对应行', async () => {
     const { rerender } = renderEditor([chatModel, { ...chatModel, id: 'b', displayName: 'B' }]);
 

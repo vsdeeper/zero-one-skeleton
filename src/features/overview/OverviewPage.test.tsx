@@ -1,7 +1,6 @@
-﻿import { render, screen } from '@testing-library/react';
-import { App } from 'antd';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+﻿import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@tests/render';
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api')>();
@@ -26,14 +25,7 @@ import OverviewPage from './OverviewPage';
 import { WELCOME_TEXT } from './constants';
 
 function renderPage() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={client}>
-      <App>
-        <OverviewPage />
-      </App>
-    </QueryClientProvider>,
-  );
+  return renderWithProviders(<OverviewPage />);
 }
 
 describe('OverviewPage', () => {

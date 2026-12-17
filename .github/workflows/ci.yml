@@ -28,6 +28,49 @@ jobs:
       # 覆盖率任务已跑全部单测，不再单独 pnpm test
       - run: pnpm test:coverage
 
+  frontend-windows:
+    name: 前端单测（Windows）
+    runs-on: windows-latest
+    steps:
+      # runner 工作区前缀较长，嵌套组件路径会超过 Windows 默认 MAX_PATH
+      - name: 允许 Git 超长路径
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - name: 安装 Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 路径分隔符、快捷键等平台差异只在 Windows 才暴露；lint / 类型 / 覆盖率已在 Linux 跑过，这里只跑单测
+      - run: pnpm test
+
+  audit:
+    name: 依赖安全审计（观察期，不阻断）
+    runs-on: ubuntu-latest
+    # 先观察误报率；稳定后去掉 continue-on-error 转为强制
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - name: 安装 Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 步骤级也放行，前端审计失败时 Rust 审计仍会执行
+      - name: 前端生产依赖审计
+        continue-on-error: true
+        run: pnpm audit --prod
+      - name: 安装 cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+      - name: Rust 依赖审计
+        continue-on-error: true
+        working-directory: src-tauri
+        run: cargo audit
+
   rust:
     name: Rust 格式检查与测试
     runs-on: ubuntu-latest

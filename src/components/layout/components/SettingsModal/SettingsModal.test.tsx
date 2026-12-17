@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@tests/render';
 
 const { setPrefsMock, setToolsMock, setHotkeysMock } = vi.hoisted(() => ({
   setPrefsMock: vi.fn(),
@@ -73,11 +73,7 @@ vi.mock('@/lib/api', async () => {
 import SettingsModal from './SettingsModal';
 
 function renderModal() {
-  return render(
-    <App>
-      <SettingsModal open onClose={vi.fn()} />
-    </App>,
-  );
+  return renderWithProviders(<SettingsModal open onClose={vi.fn()} />);
 }
 
 describe('SettingsModal', () => {

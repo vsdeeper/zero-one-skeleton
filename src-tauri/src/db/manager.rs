@@ -179,4 +179,81 @@ mod tests {
         );
         assert!(supported_schema_version() >= 1);
     }
+
+    #[tokio::test]
+    async fn close_drops_pool_and_reports_unavailable() {
+        let manager = DbManager::new(DbTarget::Memory);
+        manager.connect().await.unwrap();
+        assert!(manager.is_connected().await);
+
+        manager.close().await.unwrap();
+
+        assert!(!manager.is_connected().await);
+        assert!(matches!(
+            manager.schema_version().await,
+            Err(AppError::DbUnavailable)
+        ));
+        // 重复关闭是空操作
+        manager.close().await.unwrap();
+    }
+
+    #[test]
+    fn target_returns_configured_target() {
+        assert_eq!(*DbManager::new(DbTarget::Memory).target(), DbTarget::Memory);
+    }
+
+    /// 已连接时后台重连循环首个 tick 就应退出；断开后则重连成功再退出
+    #[tokio::test]
+    async fn reconnect_loop_exits_when_connected_or_after_reconnect() {
+        let manager = DbManager::new(DbTarget::Memory);
+        manager.connect().await.unwrap();
+        tokio::time::timeout(Duration::from_secs(3), manager.reconnect_loop())
+            .await
+            .expect("已连接时应直接退出");
+
+        manager.close().await.unwrap();
+        tokio::time::timeout(Duration::from_secs(3), manager.reconnect_loop())
+            .await
+            .expect("断开后应重连成功并退出");
+        assert!(manager.is_connected().await);
+    }
+
+    /// 导出快照含已写入的数据，产物是 WAL 模式且无副档残留依赖；目标已存在时 VACUUM INTO 报错
+    #[tokio::test]
+    async fn export_snapshot_writes_consistent_copy_and_rejects_existing_target() {
+        let dir = std::env::temp_dir().join(format!("manager-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("snapshot.db");
+
+        let manager = DbManager::new(DbTarget::File(dir.join("source.db")));
+        manager.connect().await.unwrap();
+        manager.checkpoint().await.unwrap();
+        manager.export_snapshot(&dest).await.unwrap();
+
+        let info = inspect::inspect_file(&dest).await.unwrap();
+        assert!(info.integrity_errors.is_empty());
+        assert_eq!(info.schema_version, supported_schema_version());
+
+        // 目标必须不存在
+        assert!(manager.vacuum_into(&dest).await.is_err());
+
+        manager.close().await.unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn export_requires_connection() {
+        let manager = DbManager::new(DbTarget::Memory);
+        let dest = std::env::temp_dir().join("never-created.db");
+
+        assert!(matches!(
+            manager.export_snapshot(&dest).await,
+            Err(AppError::DbUnavailable)
+        ));
+        assert!(matches!(
+            manager.checkpoint().await,
+            Err(AppError::DbUnavailable)
+        ));
+    }
 }

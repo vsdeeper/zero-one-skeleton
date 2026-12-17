@@ -78,6 +78,8 @@ windows = { version = "0.62", features = [
 [dev-dependencies]
 # 供应商列模型等出站 HTTP 用本地 mock 服务器测试，不打真实接口
 wiremock = "0.6"
+# 集成测试的临时应用目录：Drop 时自动清理，panic 也不残留
+tempfile = "3"
 
 [features]
 # 生产构建使用，DO NOT REMOVE

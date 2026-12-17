@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@tests/render';
 import { getProvidersSettings } from '@/components/model-providers';
 
 const api = vi.hoisted(() => ({
@@ -20,11 +20,7 @@ import { setProvidersSettings } from '@/components/model-providers/store';
 import ModelsSettingsPane from './ModelsSettingsPane';
 
 function renderPane() {
-  render(
-    <App>
-      <ModelsSettingsPane />
-    </App>,
-  );
+  renderWithProviders(<ModelsSettingsPane />);
 }
 
 describe('ModelsSettingsPane', () => {

@@ -29,7 +29,7 @@ export default defineConfig({
         functions: 80,
         branches: 70,
         lines: 80,
-        'src/components/**': { statements: 80, functions: 80, branches: 65, lines: 80 },
+        'src/components/**': { statements: 80, functions: 80, branches: 75, lines: 80 },
         'src/features/**': { statements: 80, functions: 80, branches: 70, lines: 80 },
         'src/lib/**': { statements: 90, functions: 90, branches: 85, lines: 90 },
         'src/utils/**': { statements: 95, functions: 95, branches: 90, lines: 95 },

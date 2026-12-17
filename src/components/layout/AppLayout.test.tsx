@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { App } from 'antd';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@tests/render';
 
 // 设置弹窗依赖主题 Context，这里替换为静态桩
 vi.mock('@/components/theme', () => ({
@@ -22,23 +21,15 @@ import { DEFAULT_MENU_KEY, MENU_ITEMS } from './constants';
 import type { MenuKey } from './types';
 
 function renderLayout() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-
   function Harness() {
     const [activeKey, setActiveKey] = useState<MenuKey>(DEFAULT_MENU_KEY);
     return (
-      <QueryClientProvider client={client}>
-        <App>
-          <AppLayout items={MENU_ITEMS} activeKey={activeKey} onSelect={setActiveKey}>
-            {activeKey === 'overview' ? <div>工作台内容</div> : <div>条目内容</div>}
-          </AppLayout>
-        </App>
-      </QueryClientProvider>
+      <AppLayout items={MENU_ITEMS} activeKey={activeKey} onSelect={setActiveKey}>
+        {activeKey === 'overview' ? <div>工作台内容</div> : <div>条目内容</div>}
+      </AppLayout>
     );
   }
-  return render(<Harness />);
+  return renderWithProviders(<Harness />);
 }
 
 describe('AppLayout', () => {

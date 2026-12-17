@@ -1,8 +1,7 @@
-﻿import { render, screen, waitFor } from '@testing-library/react';
+﻿import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { App } from 'antd';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithProviders } from '@tests/render';
 
 const { getSyncData, getSyncPreview, setSyncConfig, pushSync, openMock } = vi.hoisted(() => ({
   getSyncData: vi.fn(),
@@ -34,16 +33,7 @@ const preview = {
 };
 
 function renderCard() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <App>
-        <SyncStatusCard />
-      </App>
-    </QueryClientProvider>,
-  );
+  return renderWithProviders(<SyncStatusCard />);
 }
 
 describe('SyncStatusCard', () => {

@@ -88,6 +88,32 @@ mod tests {
         assert_eq!(value["message"], "无效参数: 名称不能为空");
     }
 
+    /// 每个变体都有稳定错误码，前端据此分支；新增变体漏映射会在编译期报错，这里锁住码值
+    #[test]
+    fn maps_every_variant_to_stable_code() {
+        let cases = [
+            (AppError::Config("x".into()), ErrorCode::Config, "config"),
+            (AppError::Sync("x".into()), ErrorCode::Sync, "sync"),
+            (AppError::Secret("x".into()), ErrorCode::Secret, "secret"),
+            (
+                AppError::Database(sqlx::Error::RowNotFound),
+                ErrorCode::Database,
+                "database",
+            ),
+            (
+                AppError::Migration(sqlx::migrate::MigrateError::VersionMissing(9)),
+                ErrorCode::Migration,
+                "migration",
+            ),
+        ];
+        for (error, code, text) in cases {
+            assert_eq!(error.code(), code);
+            let value = serde_json::to_value(&error).unwrap();
+            assert_eq!(value["code"], text);
+            assert!(!value["message"].as_str().unwrap().is_empty());
+        }
+    }
+
     #[test]
     fn serializes_multi_word_code_in_snake_case() {
         let value = serde_json::to_value(AppError::DbUnavailable).unwrap();
